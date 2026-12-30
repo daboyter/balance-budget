@@ -1,0 +1,61 @@
+{#
+  transactions.html: one period's transactions (or a search across all of
+  them), newest first, grouped by day. Tap one to change its category.
+#}
+{% extends "base.html" %}
+{% block title %}Transactions · Balance{% endblock %}
+{% macro category_select(name, selected, blank) %}
+<select id="{{ name }}" name="{{ name }}">
+  <option value="">{{ blank }}</option>
+  <option value="uncategorized" {{ 'selected' if selected == 'uncategorized' }}>Uncategorized</option>
+  {% for section, subs in choices %}
+  <optgroup label="{{ section | title }}">
+    {% for id, sub in subs %}<option value="{{ id }}" {{ 'selected' if selected == id|string }}>{{ sub }}</option>{% endfor %}
+  </optgroup>
+  {% endfor %}
+  <option value="transfer" {{ 'selected' if selected == 'transfer' }}>Transfers</option>
+  <option value="ignore" {{ 'selected' if selected == 'ignore' }}>Ignored</option>
+</select>
+{% endmacro %}
+{% block content %}
+<form class="filters" method="get" action="{{ url_for('pages.transactions') }}">
+  <label for="q" class="sr">Search</label>
+  <input id="q" name="q" value="{{ q }}" placeholder="Search merchants and notes" type="search">
+  {{ category_select('cat', cat, 'Any category') }}
+  {% if p and not q %}<input type="hidden" name="period" value="{{ p.index }}">{% endif %}
+  <button type="submit" class="primary small-btn">Show</button>
+</form>
+
+<div class="period-head">
+  <h1>{% if p %}{{ p.label }} <span class="year">{{ p.start.year }}</span>{% else %}Search: “{{ q }}”{% endif %}</h1>
+  {% if p %}
+  <span class="pager-inline">
+    <a href="{{ url_for('pages.transactions', period=p.index - 1, q=q or None, cat=cat or None) }}" aria-label="Previous period">‹</a>
+    <a href="{{ url_for('pages.transactions', period=p.index + 1, q=q or None, cat=cat or None) }}" aria-label="Next period">›</a>
+  </span>
+  {% endif %}
+</div>
+<p class="muted small">{{ rows | length }} transaction{{ 's' if rows|length != 1 }}{% if capped %} (the newest 500){% endif %} ·
+  {{ total_out | money }} out{% if total_in %} · {{ total_in | money }} in{% endif %}
+  {% if q and p %}· <a href="{{ url_for('pages.transactions', q=q, cat=cat or None) }}">search every period</a>{% endif %}</p>
+
+{% for day, items in by_day %}
+<section class="day">
+  <h2 class="dayhead">{{ day | day }}</h2>
+  {% for t in items %}
+  <a class="txn {{ 'dup' if t.possible_duplicate_of }}" href="{{ url_for('pages.transaction', txn_id=t.id, next=request.full_path) }}">
+    <span class="txn-main"><b>{{ t.merchant }}</b>
+      <span class="muted small">
+        {%- if t.kind == 'transfer' %}Transfer{% elif t.kind == 'ignore' %}Ignored
+        {%- elif t.sub_name %}{{ t.sub_name }}{% else %}<span class="tag-unc">Uncategorized</span>{% endif %}
+        {%- if t.account != 'Checking' %} · {{ t.account }}{% endif %}
+        {%- if t.status != 'posted' %} · {{ t.status }}{% endif %}
+        {%- if t.possible_duplicate_of %} · possible duplicate{% endif %}</span></span>
+    <span class="num {{ 'in' if t.cents > 0 }} {{ 'muted' if t.kind != 'spend' }}">{{ t.cents | money }}</span>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<p class="panel muted">Nothing here.</p>
+{% endfor %}
+{% endblock %}

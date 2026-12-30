@@ -1,0 +1,9 @@
+# Settings for the tests: fixed, so the dates in them line up with period numbers.
+[pay]
+first_payday = 2026-07-31
+[outlook]
+what_if_lines = [["DEBT", "Student Loan"]]
+[trends]
+one_offs = [["HOUSING", "New Roof"]]
+[card]
+payment_in_checking = ["credit card payment", "bluebank credit crd"]

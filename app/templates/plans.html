@@ -1,0 +1,48 @@
+{#
+  plans.html: one period's plans, every active line, grouped by section.
+  Beside each: what was planned and what actually happened the period
+  before, so this period can be planned at a glance. One Save for all.
+#}
+{% extends "base.html" %}
+{% block title %}Plans {{ p.label }} · Balance{% endblock %}
+{% block content %}
+<nav class="pager" aria-label="Pay periods">
+  <a href="{{ url_for('planning.plans', index=prev.index) }}">‹ {{ prev.label }}</a>
+  {% if p.index != current %}<a class="today" href="{{ url_for('planning.plans_now') }}">This period</a>{% endif %}
+  <a href="{{ url_for('planning.plans', index=next.index) }}">{{ next.label }} ›</a>
+</nav>
+<div class="period-head">
+  <h1>Plans · {{ p.label }} <span class="year">{{ p.start.year }}</span></h1>
+</div>
+<p class="muted small">Income planned or received: {{ planned_in | money }}. Planned out: {{ planned_out | money }}
+  ({{ (planned_in - planned_out) | money }} difference). Blank means no plan; 0 means “decided: nothing”.
+  {% if not s.is_open %}This period has ended: its envelopes count what was spent, so changing their plans
+  doesn't change Amount Left.{% endif %}</p>
+
+<form method="post" action="{{ url_for('planning.plans_fill', index=p.index) }}" class="inline-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="small-btn">Fill empty plans</button>
+  <span class="muted small">Envelopes from the period before; each bill only in the period its due day falls in.</span>
+</form>
+
+<form method="post" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for section, items in sections %}
+  <section class="panel plan-section">
+    <h2>{{ section | title }}</h2>
+    <div class="plan-head muted small"><span></span><span>Last period</span><span>Plan</span></div>
+    {% for r in items %}
+    <div class="plan-row">
+      <label for="plan-{{ r.id }}"><b>{{ r.name }}</b>
+        <span class="muted small">{{ r.kind }}{% if r.due %} · {{ r.due }}{% endif %}</span></label>
+      <span class="muted small num">{{ r.prev_plan | money if r.prev_plan is not none else '—' }}
+        <br>{{ 'got' if r.kind == 'income' else 'spent' }} {{ r.prev_actual | money }}</span>
+      <input id="plan-{{ r.id }}" name="plan-{{ r.id }}" inputmode="decimal"
+             value="{{ '%.2f' | format(r.plan / 100) if r.plan is not none else '' }}" placeholder="—">
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <div class="sticky-save"><button type="submit" class="primary">Save plans</button></div>
+</form>
+{% endblock %}

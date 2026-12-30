@@ -1,0 +1,54 @@
+{#
+  add.html: Quick Add. Amount, a tap for the category, the store, done.
+  The usual categories are buttons (radio inputs styled as chips); every
+  other line is in the "More categories" list.
+#}
+{% extends "base.html" %}
+{% block title %}Quick Add · Balance{% endblock %}
+{% block content %}
+<h1>Quick Add</h1>
+<form method="post" class="panel stack add-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="amount">Amount
+    <input id="amount" name="amount" inputmode="decimal" placeholder="0.00" value="{{ form.amount or '' }}" required autofocus class="big-input">
+  </label>
+  <fieldset class="chips">
+    <legend>Category</legend>
+    {% for q in quick %}
+    <label class="chip"><input type="radio" name="quick" value="{{ q.id }}" {{ 'checked' if form.quick == q.id|string }}><span>{{ q.label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <label for="category">More categories
+    <select id="category" name="category">
+      <option value="">{% if quick %}(or pick from the buttons){% else %}Choose…{% endif %}</option>
+      {% for section, subs in choices %}
+      <optgroup label="{{ section | title }}">
+        {% for id, sub in subs %}<option value="{{ id }}" {{ 'selected' if form.category == id|string }}>{{ sub }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  <label for="merchant">Where
+    <input id="merchant" name="merchant" placeholder="Greenleaf" value="{{ form.merchant or '' }}" required autocapitalize="words">
+  </label>
+  <div class="two">
+    <label for="date">Date
+      <input id="date" name="date" type="date" value="{{ form.date or today }}">
+    </label>
+    <label for="account">Paid with
+      <select id="account" name="account">
+        {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if form.account == a.id|string }}>{{ a.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <label for="note">Note <span class="muted small">(optional)</span>
+    <input id="note" name="note" value="{{ form.note or '' }}">
+  </label>
+  <label class="check" for="money_in"><input id="money_in" name="money_in" type="checkbox" value="1" {{ 'checked' if form.money_in }}>
+    <span>Money in (a refund or a deposit)</span></label>
+  <div class="buttons">
+    <button type="submit" class="primary">Add</button>
+    <button type="submit" name="another" value="1" class="small-btn">Add and enter another</button>
+  </div>
+</form>
+{% endblock %}

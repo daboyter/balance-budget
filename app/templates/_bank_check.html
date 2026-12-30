@@ -1,0 +1,23 @@
+{#
+  _bank_check.html: the bank's checking balance against Balance's records
+  (bankcheck.py). Included by period.html (current period only) and
+  upload.html (after a checking import), with `bank` set to a BankCheck or
+  None. Quiet when it matches, a note when it's a little off, a warning
+  from config.BANK_CHECK_OFF_CENTS on.
+#}
+{% from "_info.html" import info %}
+{% if bank %}
+{% if bank.level == 'off' %}
+<p class="flash error small">
+  <b>Bank Check: {{ bank.diff_cents | abs | money }} apart.</b> {{ info('bank_check') }}
+  The bank had {{ bank.bank_cents | money }} in checking ({{ bank.source_label }}, {{ bank.short_date }});
+  Balance's records add up to {{ bank.balance_cents | money }}. {{ bank.explain() }}
+  <a href="{{ url_for('pages.transactions') }}">Transactions</a>
+</p>
+{% else %}
+<p class="small muted bank-check">
+  Bank Check: {% if bank.level == 'match' %}matches{% else %}{{ bank.diff_cents | abs | money }} apart{% endif %}
+  ({{ bank.source_label }}, {{ bank.short_date }}) {{ info('bank_check') }}
+</p>
+{% endif %}
+{% endif %}

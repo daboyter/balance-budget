@@ -1,0 +1,98 @@
+{#
+  funds.html: every fund and what it holds now, the Move / Empty form,
+  this period's moves, and the rollover rules (funds.py).
+#}
+{% extends "base.html" %}
+{% block title %}Funds · Balance{% endblock %}
+{% block content %}
+{% from "_info.html" import info %}
+<h1>Funds {{ info('funds') }}</h1>
+<p class="muted small">Money set aside for something, not part of Amount Left. Moves happen in {{ s.period.label }}.</p>
+
+<div class="split">
+<section class="panel">
+  <div class="panel-head"><h2>Now</h2><span class="num"><b>{{ s.in_funds | money }}</b></span></div>
+  {% for l in s.funds %}
+  <div class="fund">
+    <div class="row"><span><b>{{ l.name }}</b></span>
+      <span class="num"><b>{{ l.fund_end | money }}</b>
+        {% if l.fund_end > 0 %} · <a href="{{ url_for('funds.funds_page', **{'from': l.subcategory_id}) }}#move">Move or empty</a>{% endif %}</span></div>
+    {% if l.moved_in or l.moved_out %}<div class="muted small">
+      {% if l.moved_in %}+{{ l.moved_in | money }} moved or rolled in{% endif %}
+      {% if l.moved_out %} −{{ l.moved_out | money }} moved out{% endif %} this period</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<form id="move" method="post" action="{{ url_for('funds.move') }}" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>{% if pick_line %}Move or empty {{ pick_line.name }}{% else %}Move money{% endif %} {{ info('move_money') }}</h2>
+  <label for="from">From</label>
+  <select id="from" name="from">
+    <option value="left">Amount Left (set more aside)</option>
+    {% for l in s.funds %}<option value="{{ l.subcategory_id }}" {{ 'selected' if l.subcategory_id == pick }}>{{ l.name }} ({{ l.fund_end | money }})</option>{% endfor %}
+  </select>
+  <label for="to">To</label>
+  <select id="to" name="to">
+    <option value="left">Amount Left (give it back to spend)</option>
+    {% for l in s.funds %}<option value="{{ l.subcategory_id }}">{{ l.name }}</option>{% endfor %}
+  </select>
+  <label for="amount">Amount</label>
+  <input id="amount" name="amount" inputmode="decimal" placeholder="{% if pick_line %}{{ pick_line.fund_end | money }} (all of it){% else %}e.g. 25.00{% endif %}">
+  <p class="muted small">Leave the amount empty to move everything the fund holds (empty it).</p>
+  <label for="note">Note</label>
+  <input id="note" name="note" placeholder="e.g. Christmas is over">
+  <button type="submit">Move</button>
+</form>
+</div>
+
+{% if moves %}
+<section class="panel">
+  <h2>Moves in {{ s.period.label }}</h2>
+  {% for m in moves %}
+  <form method="post" action="{{ url_for('funds.undo', move_id=m.id) }}" class="row wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span>{{ m.cents | money }}: {{ names.get(m.from_id, 'Amount Left') if m.from_id else 'Amount Left' }}
+      → {{ names.get(m.to_id, 'Amount Left') if m.to_id else 'Amount Left' }}
+      {% if m.note %}<span class="muted">· {{ m.note }}</span>{% endif %}</span>
+    <button type="submit" class="link">Undo</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel stack">
+  <h2>Leftovers roll into funds {{ info('rollovers') }}</h2>
+  <p class="muted small">When a pay period ends, what these envelopes didn't spend goes to the funds instead of back into Amount Left.</p>
+  {% for (sid, source), targets in rules %}
+  <form method="post" action="{{ url_for('funds.rollover') }}" class="row wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="source" value="{{ sid }}"><input type="hidden" name="stop" value="1">
+    <span><b>{{ source }}</b> → {% for name, pct in targets %}{{ pct }}% {{ name }}{{ ', ' if not loop.last }}{% endfor %}</span>
+    <button type="submit" class="link">Stop</button>
+  </form>
+  {% else %}
+  <p class="muted small">None yet.</p>
+  {% endfor %}
+  <form method="post" action="{{ url_for('funds.rollover') }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Set one</h3>
+    <label for="source">Envelope</label>
+    <select id="source" name="source">
+      {% for e in envelopes %}<option value="{{ e.id }}">{{ e.section | title }} / {{ e.name }}</option>{% endfor %}
+    </select>
+    {% for n in (1, 2) %}
+    <label for="fund{{ n }}">Fund {{ n }}{% if n == 2 %} (optional){% endif %}</label>
+    <div class="row">
+      <select id="fund{{ n }}" name="fund{{ n }}">
+        {% if n == 2 %}<option value="">—</option>{% endif %}
+        {% for l in s.funds %}<option value="{{ l.subcategory_id }}">{{ l.name }}</option>{% endfor %}
+      </select>
+      <input name="pct{{ n }}" inputmode="numeric" size="4" placeholder="%" value="{{ '100' if n == 1 }}" aria-label="Percent to fund {{ n }}">
+    </div>
+    {% endfor %}
+    <p class="muted small">The percents must add up to 100. Saving replaces that envelope's rule. It applies from {{ s.period.label }} on.</p>
+    <button type="submit">Save</button>
+  </form>
+</section>
+{% endblock %}

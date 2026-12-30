@@ -1,0 +1,35 @@
+{#
+  recurring.html: every recurring envelope in one place: the day it usually
+  posts, the usual amount (the next plan, or the last payment), when it was
+  last paid, the last 12 months, and where it stands this period.
+#}
+{% extends "base.html" %}
+{% block title %}Recurring · Balance{% endblock %}
+{% block content %}
+<div class="panel-head">
+  <h1>Recurring</h1>
+  <span class="seg" role="group" aria-label="Show">
+    <a href="{{ url_for('pages.index') }}">This period</a><span class="seg-on">All</span></span>
+</div>
+<p class="muted small">{{ sections | map(attribute=1) | map('length') | sum }} recurring lines ·
+  {{ year_total | money }} paid in the last 12 months. “This period” is {{ now.label }}.</p>
+{% for section, items in sections %}
+<section class="panel">
+  <h2>{{ section | title }}</h2>
+  {% for r in items %}
+  <a class="recur" href="{{ url_for('pages.transactions', q=none, cat=r.id, period=now.index) }}">
+    <span class="recur-main"><b>{{ r.name }}</b>
+      <span class="muted small">{% if r.due %}Due {{ r.due }}{% else %}No fixed day{% endif %}
+        {%- if r.next_due %} · next {{ r.next_due.strftime('%b') }} {{ r.next_due.day }}{% endif %}</span></span>
+    <span class="recur-mid muted small">
+      {% if r.last %}Last {{ r.last.date | day }}: {{ (-r.last.cents) | money }}{% else %}Never paid here{% endif %}
+      <br>{{ r.year_count }} payment{{ 's' if r.year_count != 1 }} in 12 months: {{ r.year_total | money }}</span>
+    <span class="num">{{ r.usual | money if r.usual is not none else '—' }}<br>
+      <span class="small state-{{ r.state }}">{% if r.state in ('done', 'partial', 'over') %}Paid this period
+        {%- elif r.state == 'planned' and r.counted %}Not posted yet
+        {%- else %}Not this period{% endif %}</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

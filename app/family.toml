@@ -1,0 +1,86 @@
+# family.toml: the settings that differ from one household to the next.
+#
+# This copy holds the defaults. To change them, don't edit this file: put your
+# own family.toml beside your database (start.py makes one for you on the first
+# run and prints where it is), or point the BALANCE_CONFIG variable at one.
+# Anything your copy leaves out keeps the default from here.
+#
+# Restart Balance after a change. Your budget lines, plans and rules aren't
+# here; those live in the database and are edited in the app.
+
+[pay]
+# Any payday. Pay periods count forward and back from it, so it can be a past
+# one. Set it BEFORE importing anything: every stored transaction and plan
+# remembers its pay period by number, counted from this date.
+first_payday = 2026-01-09
+# Days in a pay period: 14 for every two weeks, 7 for weekly. Paid twice a
+# month or monthly? Those periods aren't a fixed number of days, so periods.py
+# needs changing (AGENTS.md says how).
+period_days = 14
+
+[income]
+# The income lines a new budget starts with. The first is the main paycheck.
+lines = ["Paycheck", "Miscellaneous Deposits", "Tax Return"]
+
+[budget]
+# The sections a new budget starts with, in order. Add, rename and reorder
+# them later in the app (More, Budget lines).
+sections = ["GIVE", "SAVE + INVEST", "HOUSING", "UTILITIES", "FOOD", "TRANSPORTATION",
+            "HEALTH + MEDICAL", "CHILDREN", "ADULTS", "PETS", "FUN + SUBSCRIPTIONS",
+            "EVENTS + HOLIDAYS", "DEBT"]
+
+[card]
+# The one credit card Balance tracks beside checking. Its purchases count in
+# their own categories, so the payment from checking must not count as well.
+name = "Credit card"
+# How that payment reads on each side (lowercase, any part of the bank's text).
+# Look at your own statements and put your bank's wording here.
+payment_in_checking = ["credit card payment", "card autopay", "credit crd"]
+payment_on_card = ["payment thank you", "automatic payment - thank"]
+# Where a payment goes when no matching credit turns up on the card (it paid
+# for purchases from before your card downloads start): [section, line].
+unmatched_payment = ["DEBT", "Credit Card"]
+
+[trends]
+# One-time lines left out of the charts so they don't flatten everything else,
+# as [section, line].
+# Example: [["HOUSING", "New Roof"]]
+one_offs = []
+
+[pace]
+# The "on pace to be left over" figures on the period page skip these: needs,
+# things bought in bulk, and rare big charges that would throw the pace off.
+leave_out_sections = ["GIVE", "SAVE + INVEST", "HEALTH + MEDICAL", "UTILITIES", "DEBT"]
+leave_out_lines = [["FOOD", "Grocery"], ["PETS", "Pet Food"], ["TRANSPORTATION", "Car Repairs"]]
+
+[outlook]
+# "What if we paid this much more a month?" lines on the Outlook page, up to
+# two, as [name, dollars a month]. Example: [["New car payment", 325]]
+what_ifs = []
+# The month they start, as "2027-01". Empty means next month.
+what_if_start = ""
+# Lines already planned for the same purpose, which count toward a what-if:
+# [["DEBT", "Student Loan"]]
+what_if_lines = []
+
+# The budget lines start.py offers a brand-new budget, by section. Lines are
+# plain envelopes; the ones under [starter_recurring] are bills that come on
+# their own schedule. All of them can be renamed or retired in the app.
+[starter_lines]
+"GIVE" = ["Giving"]
+"SAVE + INVEST" = ["Savings"]
+"HOUSING" = ["Household Goods", "Repairs and Maintenance"]
+"FOOD" = ["Grocery", "Restaurants"]
+"TRANSPORTATION" = ["Gas", "Car Repairs"]
+"HEALTH + MEDICAL" = ["Doctor and Pharmacy"]
+"CHILDREN" = ["Clothing", "Activities"]
+"ADULTS" = ["Clothing", "Spending Money", "Unknown"]
+"PETS" = ["Pet Food", "Vet"]
+"FUN + SUBSCRIPTIONS" = ["Entertainment"]
+"EVENTS + HOLIDAYS" = ["Birthdays", "Christmas", "Vacation"]
+
+[starter_recurring]
+"HOUSING" = ["Mortgage or Rent"]
+"UTILITIES" = ["Electric", "Gas", "Water", "Internet", "Phone"]
+"TRANSPORTATION" = ["Car Insurance"]
+"FUN + SUBSCRIPTIONS" = ["Streaming"]

@@ -1,0 +1,66 @@
+{#
+  line.html: edit one budget line. A rename or a move takes its history
+  along (transactions, plans and rules point at the line itself). Retiring
+  hides it from the choices but keeps everything.
+#}
+{% extends "base.html" %}
+{% block title %}{{ line.name }} · Balance{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('planning.lines') }}#line-{{ line.id }}">‹ Budget lines</a></p>
+<div class="split">
+<form method="post" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h1>{{ line.name }}</h1>
+  <label for="name">Name
+    <input id="name" name="name" value="{{ line.name }}" required {{ 'readonly' if protected }}>
+  </label>
+  <label for="section_id">Section
+    <select id="section_id" name="section_id" {{ 'disabled' if protected }}>
+      {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if s.id == line.section_id }}>{{ s.name | title }}</option>{% endfor %}
+    </select>
+    {% if protected %}<input type="hidden" name="section_id" value="{{ line.section_id }}">{% endif %}
+  </label>
+  {% if protected %}<p class="muted small">Balance looks this line up by name (card payments, or the one-offs Trends leaves out),
+    so its name and section stay as they are.</p>{% endif %}
+  {% if line.kind != 'income' %}
+  <div class="two">
+    <label for="kind">Kind
+      <select id="kind" name="kind">
+        <option value="envelope" {{ 'selected' if not line.recurring }}>Envelope</option>
+        <option value="recurring" {{ 'selected' if line.recurring }}>Recurring envelope</option>
+      </select>
+    </label>
+    <label for="due_day">Due day <span class="muted small">(recurring)</span>
+      <input id="due_day" name="due_day" inputmode="numeric" value="{{ line.due_day or '' }}" placeholder="14">
+    </label>
+  </div>
+  <label for="due_note">Due note <span class="muted small">(optional)</span>
+    <input id="due_note" name="due_note" value="{{ line.due_note or '' }}">
+  </label>
+  {% else %}<input type="hidden" name="kind" value="income">{% endif %}
+  <label for="detail_group">Quick Add button
+    <select id="detail_group" name="detail_group">
+      <option value="">No button</option>
+      {% for gname in groups %}<option value="{{ gname }}" {{ 'selected' if line.detail_group == gname }}>Yes ({{ gname }} group)</option>{% endfor %}
+    </select>
+  </label>
+  <label class="check" for="active"><input id="active" name="active" type="checkbox" value="1" {{ 'checked' if line.active }}>
+    <span>In use (untick to retire: it leaves the choices, its history stays)</span></label>
+  <button type="submit" class="primary">Save</button>
+</form>
+<section class="panel">
+  <h2>History</h2>
+  <dl class="facts">
+    <div><dt>Transactions</dt><dd>{{ stats[0] }}{% if stats[0] %}, {{ stats[1] }} to {{ stats[2] }}{% endif %}</dd></div>
+    <div><dt>Plans ahead</dt><dd>{{ future_plans }} period{{ 's' if future_plans != 1 }} from this one on</dd></div>
+  </dl>
+  <p class="muted small">Every line is an envelope: the plan counts until spending passes it; once a period ends, exactly
+    what was spent. A recurring envelope also shows on the Recurring list, and Fill Plans plans it only in the period
+    its due day falls in, so set the due day to when it really posts.</p>
+  <div class="buttons">
+    <a class="small-btn" href="{{ url_for('pages.transactions', cat=line.id, q='') }}">Its transactions</a>
+    <a class="small-btn" href="{{ url_for('planning.plans_now') }}">Plans</a>
+  </div>
+</section>
+</div>
+{% endblock %}

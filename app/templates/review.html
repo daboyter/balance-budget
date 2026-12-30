@@ -1,0 +1,97 @@
+{#
+  review.html: everything that needs a person, in one place.
+    1. possible duplicates (not counted until answered)
+    2. pending charges that never posted
+    3. uncategorized transactions, grouped by merchant: one answer covers
+       every charge in the group, and "Remember" makes it a rule
+#}
+{% extends "base.html" %}
+{% block title %}Review · Balance{% endblock %}
+{% macro category_select(id) %}
+<select id="{{ id }}" name="category" required>
+  <option value="">Choose a category…</option>
+  {% for section, subs in choices %}
+  <optgroup label="{{ section | title }}">{% for sid, sub in subs %}<option value="{{ sid }}">{{ sub }}</option>{% endfor %}</optgroup>
+  {% endfor %}
+  <optgroup label="Doesn't count">
+    <option value="transfer">Transfer between our accounts</option>
+    <option value="ignore">Ignore</option>
+  </optgroup>
+</select>
+{% endmacro %}
+{% block content %}
+{% from "_info.html" import info %}
+<h1>Review</h1>
+{% if not dups and not stale and not groups %}<p class="panel">Nothing to review. Everything has a category.</p>{% endif %}
+
+{% if dups %}
+<section class="panel">
+  <h2>Same purchase? {{ info('same_purchase') }}</h2>
+  <p class="muted small">The bank sent a charge that looks like one already here. Until you answer, the new one isn't counted.</p>
+  <div class="cards">
+  {% for new, old in dups %}
+  <div class="card">
+    <div class="row"><span><b>{{ new.merchant }}</b> {{ new.date }}</span><span class="num">{{ new.cents | money }}</span></div>
+    <div class="row muted small"><span>Already here: {{ old.merchant }} {{ old.date }} ({{ old.status }})</span><span class="num">{{ old.cents | money }}</span></div>
+    <form method="post" action="{{ url_for('pages.review_duplicate', txn_id=new.id) }}" class="buttons">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button name="answer" value="same" class="primary small-btn">Same purchase</button>
+      <button name="answer" value="different" class="small-btn">Different purchases</button>
+    </form>
+  </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if stale %}
+<section class="panel">
+  <h2>Pending, never posted {{ info('pending_stale') }}</h2>
+  <p class="muted small">Seen in a pending list more than 10 days ago and not in a bank download since.</p>
+  <div class="cards">
+  {% for t in stale %}
+  <div class="card">
+    <div class="row"><span><b>{{ t.merchant }}</b> {{ t.date }}</span><span class="num">{{ t.cents | money }}</span></div>
+    <form method="post" action="{{ url_for('pages.review_pending', txn_id=t.id) }}" class="buttons">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button name="answer" value="delete" class="small-btn">Delete it</button>
+      <button name="answer" value="keep" class="small-btn">Keep waiting</button>
+    </form>
+  </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if groups %}
+<section class="panel">
+  <h2>Uncategorized {{ info('review_uncategorized') }} <span class="muted small">{{ total }} transactions</span></h2>
+  <p class="muted small">One answer covers every charge in the group. “Remember” also sorts this merchant's future charges.</p>
+  <div class="cards">
+  {% for key, items in groups %}
+  {% set first = items[0] %}
+  <form method="post" action="{{ url_for('pages.review_group') }}" class="card stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ids" value="{{ items | map(attribute='id') | join(',') }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="row"><span><b>{{ first.merchant }}</b><br>
+      <span class="muted small">{{ items | length }} charge{{ 's' if items|length != 1 }} ·
+        {{ items[-1].date }}{% if items|length > 1 %} to {{ first.date }}{% endif %}
+        {%- if first.account != 'Checking' %} · {{ first.account }}{% endif %}</span></span>
+      <span class="num">{{ items | sum(attribute='cents') | money }}</span></div>
+    {% if first.bank_description %}<div class="mono small muted">{{ first.bank_description }}</div>{% endif %}
+    <label for="cat-{{ first.id }}" class="sr">Category for {{ first.merchant }}</label>
+    {{ category_select('cat-' ~ first.id) }}
+    <label for="name-{{ first.id }}" class="sr">Name</label>
+    <input id="name-{{ first.id }}" name="merchant" placeholder="Friendly name (optional)">
+    <div class="buttons">
+      <label class="check" for="rem-{{ first.id }}"><input id="rem-{{ first.id }}" type="checkbox" name="remember" value="1" {{ 'checked' if items|length > 1 }}> Remember</label>
+      <button type="submit" class="primary small-btn">Save</button>
+    </div>
+  </form>
+  {% endfor %}
+  </div>
+  {% if more %}<p class="center"><a href="{{ url_for('pages.review', show=show + 40) }}">Show {{ [more, 40] | min }} more merchants ({{ more }} left)</a></p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

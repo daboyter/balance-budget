@@ -1,0 +1,59 @@
+{#
+  rules.html: the Merchant Map. A rule says "bank text containing this goes
+  in that category"; conditions narrow it ("apple.com | $14.95 | day 1").
+  A new rule is applied to everything still uncategorized.
+#}
+{% extends "base.html" %}
+{% block title %}Rules · Balance{% endblock %}
+{% block content %}
+<h1>Rules</h1>
+<div class="split">
+<form method="post" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add a rule</h2>
+  <label for="pattern">Bank text contains
+    <input id="pattern" name="pattern" placeholder="corner market   or   apple.com | $14.95 | day 1" required autocapitalize="none">
+  </label>
+  <p class="muted small">Add “| $12.34” to match only that amount, “| day 15” for charges near that day of the month.</p>
+  <label for="category">Goes to
+    <select id="category" name="category" required>
+      <option value="">Choose…</option>
+      {% for section, subs in choices %}
+      <optgroup label="{{ section | title }}">{% for id, sub in subs %}<option value="{{ id }}">{{ sub }}</option>{% endfor %}</optgroup>
+      {% endfor %}
+      <optgroup label="Doesn't count">
+        <option value="transfer">Transfer between our accounts</option>
+        <option value="ignore">Ignore</option>
+      </optgroup>
+    </select>
+  </label>
+  <label for="display">Name to show <span class="muted small">(optional)</span>
+    <input id="display" name="display" placeholder="Greenleaf">
+  </label>
+  <button type="submit" class="primary">Add rule</button>
+</form>
+
+<section class="panel">
+  <form method="get" class="filters">
+    <label for="q" class="sr">Search rules</label>
+    <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search {{ rows | length }} rules">
+    <button type="submit" class="small-btn">Search</button>
+  </form>
+  {% for r in rows %}
+  <div class="rule">
+    <span><span class="mono">{{ r.pattern }}{% if r.amount_cents %} | {{ fmt(r.amount_cents) }}{% endif %}{% if r.day %} | day {{ r.day }}{% endif %}</span><br>
+      <span class="small">→ {% if r.action == 'categorize' %}{{ r.sub_name }} <span class="muted">({{ r.section | title }})</span>
+        {% elif r.action == 'transfer' %}Transfer{% else %}Ignore{% endif %}
+        {% if r.display %}<span class="muted">· shown as {{ r.display }}</span>{% endif %}</span></span>
+    <form method="post" action="{{ url_for('planning.rule_delete', rule_id=r.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="q" value="{{ q }}">
+      <button type="submit" class="link small" aria-label="Delete the rule for {{ r.pattern }}">Delete</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted">No rules match.</p>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}

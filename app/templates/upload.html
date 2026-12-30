@@ -1,0 +1,63 @@
+{#
+  upload.html: bring in a bank download or the pending list. After an
+  import, the same page shows what happened and points at Review if
+  anything needs a person.
+#}
+{% extends "base.html" %}
+{% block title %}Upload · Balance{% endblock %}
+{% block content %}
+{% from "_info.html" import info %}
+<h1>Upload</h1>
+
+{% if result %}
+<section class="panel">
+  <h2>{{ result.account }}: done</h2>
+  {% set s = result.summary() %}
+  <dl class="facts">
+    <div><dt>New</dt><dd>{{ s.added }}{% if s.uncategorized %} ({{ s.uncategorized }} need a category){% endif %}</dd></div>
+    <div><dt>Confirmed {{ info('upload_confirmed') }}</dt><dd>{{ s.upgraded }} pending or typed entr{{ 'y' if s.upgraded == 1 else 'ies' }} posted or updated</dd></div>
+    <div><dt>Already here {{ info('upload_already') }}</dt><dd>{{ s.duplicates }}{% if result.already_imported %} (this exact file was imported before){% endif %}</dd></div>
+    {% if s.corrected %}<div><dt>Corrected</dt><dd>{{ s.corrected }} amount{{ 's' if s.corrected != 1 }} set to the bank's</dd></div>{% endif %}
+    {% if s.uncertain %}<div><dt>Same purchase? {{ info('same_purchase') }}</dt><dd>{{ s.uncertain }} waiting in Review, not counted yet</dd></div>{% endif %}
+    {% if s.transfers or s.ignored %}<div><dt>Not counted {{ info('upload_not_counted') }}</dt><dd>{{ s.transfers }} transfer{{ 's' if s.transfers != 1 }}, {{ s.ignored }} ignored</dd></div>{% endif %}
+    {% if s.balance %}<div><dt>Bank balance {{ info('checking_bank') }}</dt><dd>{{ s.balance }}</dd></div>{% endif %}
+  </dl>
+  {% set bank = result.bank_check %}{% include "_bank_check.html" %}
+  {% for line in result.skipped %}<p class="flash error small">Couldn't read: {{ line }}</p>{% endfor %}
+  <div class="buttons">
+    {% if s.uncategorized or s.uncertain %}<a class="small-btn" href="{{ url_for('pages.review') }}">Go to Review</a>{% endif %}
+    <a class="small-btn" href="{{ url_for('pages.transactions') }}">See transactions</a>
+  </div>
+</section>
+{% endif %}
+
+<div class="split">
+<form method="post" enctype="multipart/form-data" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="kind" value="file">
+  <h2>Bank download</h2>
+  <p class="muted small">A QFX file from your bank or card (best), or a CSV. On an iPhone or iPad, choose it from Files.
+    It's read and then thrown away; only the transactions are kept. Uploading the same file twice is harmless.</p>
+  <label for="file" class="sr">Bank file</label>
+  <input id="file" name="file" type="file" accept=".qfx,.ofx,.qbo,.csv,.txt" required>
+  <label for="account">Account <span class="muted small">(only needed for a CSV)</span>
+    <select id="account" name="account">
+      <option value="">From the file</option>
+      {% for a in accounts %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="primary">Import file</button>
+</form>
+
+<form method="post" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="kind" value="paste">
+  <h2>Pending list</h2>
+  <p class="muted small">On the bank's website, select the recent transactions (merchant, Pending, date, amount, balance),
+    copy, and paste here. Checking account only.</p>
+  <label for="paste" class="sr">Pending list</label>
+  <textarea id="paste" name="paste" rows="10" placeholder="DAIRY QUEEN #12345&#10;Pending&#10;Sep 4&#10;$29.23&#10;$1,000.00"></textarea>
+  <button type="submit" class="primary">Import pending list</button>
+</form>
+</div>
+{% endblock %}

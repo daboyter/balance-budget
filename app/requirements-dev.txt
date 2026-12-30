@@ -1,0 +1,3 @@
+# Packages for running the tests (tests/).
+-r requirements.txt
+pytest==8.4.2     # test runner (tests/)

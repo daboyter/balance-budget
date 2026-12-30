@@ -1,0 +1,73 @@
+{#
+  transaction.html: one transaction. Change its category (or mark it a
+  transfer or ignored), its name, date or note. "Remember" saves a
+  Merchant Map rule so the next import sorts this merchant by itself.
+#}
+{% extends "base.html" %}
+{% block title %}{{ t.merchant }} · Balance{% endblock %}
+{% block content %}
+{% from "_info.html" import info %}
+<p><a href="{{ next or url_for('pages.transactions', period=t.period_index) }}">‹ Back</a></p>
+<div class="split">
+<section class="panel">
+  <h1>{{ t.merchant }}</h1>
+  <p class="hero small-hero {{ 'in' if t.cents > 0 else 'out' }}">{{ t.cents | money }}</p>
+  <dl class="facts">
+    <div><dt>Date</dt><dd>{{ t.date }}</dd></div>
+    <div><dt>Account</dt><dd>{{ t.account }}</dd></div>
+    <div><dt>Status {{ info('txn_status') }}</dt><dd>{{ t.status }}{% if t.source != 'bank' %} ({{ t.source }}){% endif %}</dd></div>
+    {% if t.bank_description %}<div><dt>Bank text</dt><dd class="mono">{{ t.bank_description }}</dd></div>{% endif %}
+    {% if t.note %}<div><dt>Note</dt><dd>{{ t.note }}</dd></div>{% endif %}
+  </dl>
+  {% if pieces %}
+  <p class="muted">This charge is {{ 'paid over time' if pieces[0].source == 'payment-plan' else 'split' }}: it doesn't count itself, its pieces do.</p>
+  <ul>
+    {% for r in pieces %}
+    <li><a href="{{ url_for('pages.transaction', txn_id=r.id) }}">{{ r.date }} · {{ r.cents | money }} · {{ r.section | title }}/{{ r.sub_name }}{% if r.status == 'manual' %} (waiting for the bank){% endif %}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if parent %}
+  <p class="muted">Part of <a href="{{ url_for('pages.transaction', txn_id=parent.id) }}">{{ parent.merchant }} {{ parent.cents | money }}</a>.</p>
+  {% endif %}
+  {% if dup %}
+  <p class="flash error">This may be the same purchase as <b>{{ dup.merchant }}</b> {{ dup.cents | money }} on {{ dup.date }},
+    so it isn't counted yet. Answer it in <a href="{{ url_for('pages.review') }}">Review</a>.</p>
+  {% endif %}
+</section>
+
+<form method="post" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="category">Category
+    <select id="category" name="category">
+      {% if t.kind == 'spend' and not t.subcategory_id %}<option value="" selected>Uncategorized: choose…</option>{% endif %}
+      {% for section, subs in choices %}
+      <optgroup label="{{ section | title }}">
+        {% for id, sub in subs %}<option value="{{ id }}" {{ 'selected' if t.kind == 'spend' and t.subcategory_id == id }}>{{ sub }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+      <optgroup label="Doesn't count">
+        <option value="transfer" {{ 'selected' if t.kind == 'transfer' }}>Transfer between our accounts</option>
+        <option value="ignore" {{ 'selected' if t.kind == 'ignore' }}>Ignore</option>
+      </optgroup>
+    </select>
+  </label>
+  <label for="merchant">Name
+    <input id="merchant" name="merchant" value="{{ t.merchant }}">
+  </label>
+  <label for="date">Date
+    <input id="date" name="date" type="date" value="{{ t.date }}">
+  </label>
+  <label for="note">Note
+    <input id="note" name="note" value="{{ t.note or '' }}">
+  </label>
+  <label class="check" for="remember">
+    <input id="remember" name="remember" type="checkbox" value="1">
+    <span>Remember: put future “<span class="mono">{{ suggested }}</span>” charges here too</span>
+  </label>
+  <input type="hidden" name="pattern" value="{{ suggested }}">
+  <button type="submit" class="primary">Save</button>
+</form>
+</div>
+{% endblock %}

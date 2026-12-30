@@ -1,0 +1,5 @@
+# Python packages the app needs. Versions are pinned so a rebuild next year
+# gets the same code that was tested.
+flask==3.1.2      # the web framework (brings werkzeug, which hashes passwords)
+gunicorn==23.0.0; platform_system != "Windows"  # production web server used in the container
+tomli==2.2.1; python_version < "3.11"   # reads family.toml; newer Pythons have it built in

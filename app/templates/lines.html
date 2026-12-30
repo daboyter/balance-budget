@@ -1,0 +1,96 @@
+{#
+  lines.html: every budget line, by section, in the order the family set.
+  Add a line or a section; move sections up and down; rename a section;
+  tap a line to edit it (name, section, kind, due day, Quick Add, retired).
+#}
+{% extends "base.html" %}
+{% block title %}Budget lines · Balance{% endblock %}
+{% macro line_fields(prefix) %}
+  <div class="two">
+    <label for="{{ prefix }}kind">Kind
+      <select id="{{ prefix }}kind" name="kind">
+        <option value="envelope">Envelope</option>
+        <option value="recurring">Recurring envelope</option>
+      </select>
+    </label>
+    <label for="{{ prefix }}due_day">Due day <span class="muted small">(recurring)</span>
+      <input id="{{ prefix }}due_day" name="due_day" inputmode="numeric" placeholder="14">
+    </label>
+  </div>
+  <label for="{{ prefix }}due_note">Due note <span class="muted small">(optional: “Quarterly”, “~8th”)</span>
+    <input id="{{ prefix }}due_note" name="due_note">
+  </label>
+  <label for="{{ prefix }}detail_group">Quick Add button
+    <select id="{{ prefix }}detail_group" name="detail_group">
+      <option value="">No button</option>
+      {% for gname in groups %}<option value="{{ gname }}">Yes ({{ gname }} group)</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% block content %}
+<h1>Budget lines</h1>
+<div class="split">
+<form method="post" action="{{ url_for('planning.line_new') }}" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add a line</h2>
+  <label for="new-section">Section
+    <select id="new-section" name="section_id" required>
+      {% for s in sections %}<option value="{{ s.id }}">{{ s.name | title }}</option>{% endfor %}
+    </select>
+  </label>
+  <label for="new-name">Name
+    <input id="new-name" name="name" required placeholder="Swim lessons" autocapitalize="words">
+  </label>
+  {{ line_fields('new-') }}
+  <p class="muted small">It shows up right away in Plans, Review, Quick Add and Rules. Give it a plan on the Plans page.</p>
+  <button type="submit" class="primary">Add line</button>
+</form>
+<form method="post" action="{{ url_for('planning.section_new') }}" class="panel stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add a section</h2>
+  <label for="sec-name">Name
+    <input id="sec-name" name="name" required placeholder="Education" autocapitalize="characters">
+  </label>
+  <p class="muted small">New sections go last; move them with the arrows below. Sections show in this order on the
+    Period page, in Plans and in Trends.</p>
+  <button type="submit" class="small-btn">Add section</button>
+</form>
+</div>
+
+{% for s in sections %}
+<section class="panel" id="section-{{ s.id }}">
+  <div class="panel-head">
+    <h2>{{ s.name | title }}</h2>
+    {% if s.name != income %}
+    <form method="post" action="{{ url_for('planning.section_change', section_id=s.id) }}" class="buttons tight">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button name="move" value="up" class="small-btn" aria-label="Move {{ s.name | title }} up" {{ 'disabled' if loop.first }}>↑</button>
+      <button name="move" value="down" class="small-btn" aria-label="Move {{ s.name | title }} down" {{ 'disabled' if loop.revindex == 2 }}>↓</button>
+    </form>
+    {% endif %}
+  </div>
+  {% for l in by_section[s.id] %}
+  <a class="line-row {{ 'retired' if not l.active }}" id="line-{{ l.id }}" href="{{ url_for('planning.line_edit', sub_id=l.id) }}">
+    <span><b>{{ l.name }}</b>{% if not l.active %} <span class="pill">retired</span>{% endif %}<br>
+      <span class="muted small">{{ 'Income' if l.kind == 'income' else 'Recurring envelope' if l.recurring else 'Envelope' }}
+        {%- if l.due_note %} · {{ l.due_note }}{% endif %}
+        {%- if l.detail_group %} · Quick Add{% endif %}</span></span>
+    <span class="muted small num">{{ l.uses }} transaction{{ 's' if l.uses != 1 }}</span>
+  </a>
+  {% else %}
+  <p class="muted small">No lines yet.</p>
+  {% endfor %}
+  {% if s.name != income and s.name not in protected_sections %}
+  <details class="rename">
+    <summary class="small muted">Rename section</summary>
+    <form method="post" action="{{ url_for('planning.section_change', section_id=s.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="rename-{{ s.id }}" class="sr">New name</label>
+      <input id="rename-{{ s.id }}" name="name" value="{{ s.name }}" required>
+      <button type="submit" class="small-btn">Rename</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

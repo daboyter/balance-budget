@@ -1,0 +1,24 @@
+{#
+  login.html: the sign-in page, the only page anyone can see signed out.
+  autocomplete hints let iPhone Passwords / 1Password offer the saved login.
+#}
+{% extends "base.html" %}
+{% block title %}Sign in · Balance{% endblock %}
+{% block content %}
+<section class="signin">
+  <img class="signin-icon" src="{{ url_for('static', filename='icon-512.png') }}" alt="Balance icon" width="96" height="96">
+  <h1>Balance</h1>
+  {% if demo is defined %}<p class="muted">Sample budget. Name <b>demo</b>, password <b>sample-budget</b>.</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">Name
+      <input id="username" name="username" value="{{ username }}" autocomplete="username"
+             autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+    </label>
+    <label for="password">Password
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="primary">Sign in</button>
+  </form>
+</section>
+{% endblock %}

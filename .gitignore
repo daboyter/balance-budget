@@ -1,0 +1,21 @@
+# Never commit anybody's money: budgets, bank downloads, settings, tokens.
+# Budgets live outside this folder anyway (start.py); this is the backstop.
+*.db
+*.db-wal
+*.db-shm
+*.qfx
+*.ofx
+*.qbo
+*.csv
+secret_key
+api-token
+/family.toml
+# ...except the sample files, which are made up.
+!demo/files/*.qfx
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+.DS_Store

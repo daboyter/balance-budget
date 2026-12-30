@@ -1,0 +1,18 @@
+{#
+  more.html: the pages that don't fit in the tab bar.
+#}
+{% extends "base.html" %}
+{% block title %}More · Balance{% endblock %}
+{% block content %}
+<h1>More</h1>
+<nav class="menu" aria-label="More pages">
+  <a class="panel" href="{{ url_for('trends.trends_page') }}"><b>Trends</b><span class="muted small">Where the money goes month by month, what runs over plan, this year vs last, top merchants</span></a>
+  <a class="panel" href="{{ url_for('outlook.outlook_page') }}"><b>Outlook</b><span class="muted small">The last two years by paycheck, the next six paychecks, and Amount Left through next December, with what-ifs</span></a>
+  <a class="panel" href="{{ url_for('pages.recurring') }}"><b>Recurring</b><span class="muted small">Every recurring bill and subscription: due day, last paid, the last 12 months</span></a>
+  <a class="panel" href="{{ url_for('entry.upload') }}"><b>Upload</b><span class="muted small">Bring in a bank or card download, or paste the pending list</span></a>
+  <a class="panel" href="{{ url_for('funds.funds_page') }}"><b>Funds</b><span class="muted small">What each fund holds, move or empty one, where envelope leftovers roll</span></a>
+  <a class="panel" href="{{ url_for('planning.plans_now') }}"><b>Plans</b><span class="muted small">What you plan to spend and receive, period by period</span></a>
+  <a class="panel" href="{{ url_for('planning.lines') }}"><b>Budget lines</b><span class="muted small">Add, rename, move or retire lines; add sections and set their order</span></a>
+  <a class="panel" href="{{ url_for('planning.rules') }}"><b>Rules</b><span class="muted small">The Merchant Map: which bank text goes in which category</span></a>
+</nav>
+{% endblock %}

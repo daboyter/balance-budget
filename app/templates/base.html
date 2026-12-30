@@ -1,0 +1,76 @@
+{#
+  base.html: the frame every page shares (top bar, stylesheet, home-screen
+  icon). Other templates start with {% extends "base.html" %} and fill in
+  {% block content %}.
+#}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Balance{% endblock %}</title>
+  {# Home-screen icon. On an iPhone: Safari, Share, "Add to Home Screen". The
+     manifest and these tags make it open full screen under the name
+     "Balance". #}
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Balance">
+  {# Status-bar tint, matching the top bar in light and dark mode. #}
+  <meta name="theme-color" content="#10540d" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141a12" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if g.user %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('pages.index') }}">
+      <img src="{{ url_for('static', filename='apple-touch-icon.png') }}" alt="" width="28" height="28">
+      Balance
+    </a>
+    <form class="signout" method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="muted">{{ g.user.display_name }}</span>
+      <button type="submit" class="link">Sign out</button>
+    </form>
+  </header>
+  {% endif %}
+  {% if demo is defined and g.user %}
+  {# The sample budget: says so on every page, and moves its pretend date on. #}
+  {% set demo_now = demo() %}
+  <div class="demo-banner">
+    <span>Sample budget, made-up family · pretending it's <b>{{ demo_now.today }}</b></span>
+    {% if demo_now.next %}
+    <form method="post" action="{{ url_for('demomode.advance') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="small-btn">Skip ahead to {{ demo_now.next }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  <main>
+    {# One-time notes after an action ("Signed out.", a wrong password). #}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="flash {{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if g.user %}
+  {# Tab bar: at the bottom on a phone, under the top bar on a wide screen. #}
+  {% set here = request.endpoint or '' %}
+  <nav class="tabs" aria-label="Pages">
+    <a href="{{ url_for('pages.index') }}" class="{{ 'on' if here in ('pages.index', 'pages.period') }}">Period</a>
+    <a href="{{ url_for('pages.transactions') }}" class="{{ 'on' if here in ('pages.transactions', 'pages.transaction') }}">Transactions</a>
+    <a href="{{ url_for('entry.add') }}" class="{{ 'on' if here == 'entry.add' }}">Add</a>
+    <a href="{{ url_for('pages.review') }}" class="{{ 'on' if here == 'pages.review' }}">Review{% if review_total %} <span class="badge">{{ review_total }}</span>{% endif %}</a>
+    <a href="{{ url_for('planning.more') }}" class="{{ 'on' if here.startswith('planning.') or here.startswith('trends.') or here.startswith('outlook.') or here in ('entry.upload', 'pages.recurring') }}">More</a>
+  </nav>
+  {% endif %}
+  {# Pull-to-refresh in the home-screen app (Safari tabs have their own). #}
+  <script src="{{ url_for('static', filename='refresh.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='info.js') }}" defer></script>
+</body>
+</html>

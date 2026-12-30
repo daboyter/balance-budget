@@ -1,0 +1,16 @@
+{#
+  _info.html: the (i) button next to a label. Tap or click it for a short
+  explanation; tap it again, tap anywhere else, or press Escape to close
+  (static/info.js). The texts are in glossary.py, one place for all of them.
+
+    {% from "_info.html" import info %}
+    Amount Left {{ info('amount_left') }}
+
+  Made of spans and a button, not <details>, so it can sit inside a sentence
+  or a <p> (a <details> there would break the paragraph apart). Hovering
+  shows the same text as a tooltip on the Mac.
+#}
+{% macro info(key) -%}
+{%- set entry = glossary[key] -%}
+<span class="info"><button type="button" class="info-btn" aria-expanded="false" aria-label="What is {{ entry[0] }}?" title="{{ entry[1] }}">i</button><span class="info-pop" role="note" hidden><b>{{ entry[0] }}</b> {{ entry[1] }}</span></span>
+{%- endmacro %}

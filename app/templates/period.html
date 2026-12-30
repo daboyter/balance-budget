@@ -1,0 +1,229 @@
+{#
+  period.html: one pay period. Amount Left first, then the budget by
+  section (a card per section, its envelopes listed under it), the
+  recurring envelopes and the income, each line in the state budget.py
+  worked out (see the state names at the top of budget.py).
+#}
+{% extends "base.html" %}
+{% block title %}{{ s.period.label }} · Balance{% endblock %}
+{# Recurring and income lines: has it come through this period? #}
+{% macro amount_state(l) -%}
+  {%- if l.activity %}{% if l.kind == 'income' %}Received{% else %}Paid{% endif %}
+  {%- elif l.state == 'unspent' %}Didn't post
+  {%- elif l.state == 'unseen' %}Never showed up
+  {%- elif l.kind == 'income' %}Planned
+  {%- else %}Not posted yet{% endif -%}
+{%- endmacro %}
+{% block content %}
+{% from "_info.html" import info %}
+<nav class="pager" aria-label="Pay periods">
+  <a href="{{ url_for('pages.period', index=prev.index) }}" aria-label="Previous period">‹ {{ prev.label }}</a>
+  {% if s.period.index != current %}<a class="today" href="{{ url_for('pages.index') }}">Today</a>{% endif %}
+  <a href="{{ url_for('pages.period', index=next.index) }}" aria-label="Next period">{{ next.label }} ›</a>
+</nav>
+
+{# Two columns on an iPad or wider (summary, income and recurring envelopes on the
+   left, the section cards on the right). On a phone the two wrappers dissolve
+   (display: contents) and `order` puts the sections back in phone order. #}
+<div class="period-grid">
+<div class="col-side">
+<section class="period o1">
+  <div class="period-head">
+    <h1>{{ s.period.label }} <span class="year">{{ s.period.start.year }}</span></h1>
+    <span class="pill">{% if day %}Day {{ day }} of 14{% elif s.is_open %}Upcoming{% else %}Ended{% endif %}</span>
+  </div>
+  {# Two sub-cards: Amount Left (the working number) with the bank's own
+     checking figure under it, and Safe to Spend with the period whose end
+     is its low point (budget.safe_to_spend). Amount Left and the bank differ
+     by what's set aside in funds, plans not yet spent, and card purchases
+     not yet paid. An ended period has no Safe to Spend: one card. #}
+  <div class="subcards">
+    <div class="subcard">
+      <p class="muted small">Amount Left {{ info('amount_left') }}</p>
+      <p class="hero {{ 'neg' if s.amount_left < 0 }}">{{ s.amount_left | money }}</p>
+      {% if bank %}<p class="small muted">Checking {{ bank.bank_cents | money }} (bank, {{ bank.short_date }}) {{ info('checking_bank') }}</p>{% endif %}
+    </div>
+    {% if safe %}
+    <div class="subcard">
+      {% if safe.cents >= 0 %}
+      <p class="muted small">Safe to Spend {{ info('safe_to_spend') }}</p>
+      <p class="hero">{{ safe.cents | money }}</p>
+      {% else %}
+      <p class="muted small">Short By {{ info('safe_to_spend') }}</p>
+      <p class="hero neg">{{ (-safe.cents) | money }}</p>
+      {% endif %}
+      <p class="small muted">Low point: {{ safe.low.label }}</p>
+    </div>
+    {% endif %}
+  </div>
+  {% if s.funds %}<p class="small checking-line"><b>In Funds: {{ s.in_funds | money }}</b> {{ info('in_funds') }}
+    <a href="{{ url_for('funds.funds_page') }}">Funds</a></p>{% endif %}
+  {# The "on pace" lines (budget.pace_outlook): small trackers, not budget
+     numbers. What this period's choice envelopes would leave over if
+     spending keeps its pace, split by where it goes when the period ends. #}
+  {% if pace %}
+  <p class="small pace">On pace to roll into funds: <b>{{ pace.to_funds | money }}</b> {{ info('pace_funds') }}</p>
+  <p class="small pace">On pace to go back to Amount Left: <b>{{ pace.to_left | money }}</b> {{ info('pace_left') }}</p>
+  {% elif day and day < 3 %}
+  <p class="small muted pace">The on-pace trackers start on day 3.</p>
+  {% endif %}
+  <dl class="totals">
+    <div><dt>Checking at Start {{ info('checking_start') }}</dt><dd>{{ s.checking_start | money if s.checking_start is not none else '—' }}</dd></div>
+    <div><dt>Spent or Planned {{ info('spent_or_planned') }}</dt><dd>{{ s.spent | money }}</dd></div>
+    <div><dt>Income {{ info('income') }}</dt><dd>{{ s.income | money }}</dd></div>
+  </dl>
+  {% include "_bank_check.html" %}
+  {% if s.uncategorized_spent or s.uncategorized_received or s.pending_review %}
+  <p class="flash">
+    {% if s.uncategorized_spent %}{{ s.uncategorized_spent | money }} spent here isn't categorized yet (it's counted).{% endif %}
+    {% if s.uncategorized_received %}{{ s.uncategorized_received | money }} received isn't categorized.{% endif %}
+    {% if s.pending_review %}{{ s.pending_review }} possible duplicate{{ 's' if s.pending_review != 1 }} not counted until answered.{% endif %}
+    <a href="{{ url_for('pages.review') }}">Review</a>
+  </p>
+  {% endif %}
+</section>
+
+{% if s.funds %}
+{# Funds: envelopes that keep their unspent money (budget.py header). Each
+   shows what it holds at the end of this period and how it got there. Not
+   part of Amount Left: spend it only by deciding to change the plan. #}
+<section class="panel o2 acc-teal">
+  <div class="panel-head"><h2>Funds {{ info('funds') }}</h2><span class="num"><b>{{ s.in_funds | money }}</b> · <a href="{{ url_for('funds.funds_page') }}">Move</a></span></div>
+  <p class="muted small">Set aside, not in Amount Left. Spending past a fund counts against Amount Left.</p>
+  {# A fund that holds nothing and had nothing happen is left off the list. #}
+  {% set empty = s.funds | selectattr('fund_start', 'equalto', 0) | selectattr('fund_end', 'equalto', 0)
+                 | selectattr('activity', 'equalto', 0) | list %}
+  {% for l in s.funds if l not in empty %}
+  <a class="fund" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <div class="row"><span><b>{{ l.name }}</b></span><span class="num"><b>{{ l.fund_end | money }}</b></span></div>
+    <div class="muted small">
+      {{ l.fund_start | money }} at start{% if l.plan %} + {{ l.plan | money }} added{% endif %}{% if l.moved_in %} + {{ l.moved_in | money }} moved/rolled in{% endif %}{% if l.moved_out %} − {{ l.moved_out | money }} moved out{% endif %}
+      {% if l.actual > 0 %} − {{ l.actual | money }} spent{% elif l.actual < 0 %} + {{ (-l.actual) | money }} received{% endif %}
+      {% if l.overflow %} · <span class="neg">{{ l.overflow | money }} over, from Amount Left</span>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+  {% if empty %}<p class="muted small">Empty so far: {{ empty | map(attribute='name') | join(', ') }}.</p>{% endif %}
+</section>
+{% endif %}
+
+
+
+{% if groups.recurring %}
+<section class="panel o4 acc-purple">
+  <div class="panel-head"><h2>Recurring {{ info('recurring') }}</h2>
+    <span class="seg" role="group" aria-label="Show">
+      <span class="seg-on">This period</span><a href="{{ url_for('pages.recurring') }}">All</a></span></div>
+  {% for l in groups.recurring %}
+  {# Each one in its section's color (config.SECTION_ACCENTS), like the section sub-cards. #}
+  <a class="bill {{ accent(l.section) }}" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <span><b>{{ l.name }}</b>{% if l.due_note %} <span class="muted">· {{ l.due_note }}</span>{% endif %}
+      <br><span class="small sec-label">{{ l.section | title }}</span></span>
+    <span class="num state-{{ l.state }}">{{ l.actual | money }}{% if l.plan is not none %} <span class="muted">of {{ l.plan | money }}</span>{% endif %}<br>
+      <span class="small">{{ amount_state(l) }}</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if groups.income %}
+<section class="panel o5 acc-green">
+  <h2>Income</h2>
+  {% for l in groups.income %}
+  <a class="bill" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <span><b>{{ l.name }}</b></span>
+    <span class="num state-{{ l.state }}">{{ l.counted | money }}<br><span class="small">{{ amount_state(l) }}</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% endif %}
+
+<p class="center o6"><a href="{{ url_for('pages.transactions', period=s.period.index) }}">All transactions in this period</a>
+  · <a href="{{ url_for('trends.trends_page') }}">Trends</a> · <a href="{{ url_for('outlook.outlook_page') }}">Outlook</a></p>
+</div>
+
+{# Right column: Budget by Section, one card with a sub-card per section
+   (the same card + sub-card look as the overview). A sub-card's heading is
+   the section's budget (spent of planned, recurring envelopes included); the
+   section's envelopes are listed under it. On a phone it comes after Funds. #}
+<div class="col-main">
+{% if section_cards or s.uncategorized_spent %}
+<section class="panel o3 sections-card acc-blue">
+  <div class="panel-head"><h2>Budget by Section {{ info('budget_by_section') }}</h2>
+    {% if quiet_envelopes %}
+    <span class="seg" role="group" aria-label="Show envelopes">
+      {% if all_envelopes %}<a href="{{ url_for('pages.period', index=s.period.index) }}">With activity</a><span class="seg-on">All</span>
+      {% else %}<span class="seg-on">With activity</span><a href="{{ url_for('pages.period', index=s.period.index, envelopes='all') }}">All</a>{% endif %}
+    </span>
+    {% endif %}</div>
+  {% set tp = budgets | map(attribute=2) | reject('none') | sum %}
+  {% set ts = budgets | map(attribute=1) | sum %}
+  {% if tp %}<div class="row wrap"><span class="muted">Total</span><span class="num"><b>{{ ts | money }}</b> <span class="muted">of {{ tp | money }}</span>
+    <span class="pct">{{ (ts / tp * 100) | round(0) | int }}%</span></span></div>{% endif %}
+  {% if quiet_envelopes and not all_envelopes %}<p class="muted small">{{ quiet_envelopes }} more envelope{{ 's' if quiet_envelopes != 1 }} with no plan and nothing spent this period.</p>{% endif %}
+
+{% for sec in section_cards %}
+{% set pct = (sec.spent / sec.planned * 100) if sec.planned else none %}
+<div class="subcard section-card {{ accent(sec.name) }}">
+  <div class="section-top">
+    <div class="row wrap"><h2>{{ sec.name | title }}</h2>
+      <span class="num">{{ sec.spent | money }}{% if sec.planned %} <span class="muted">of {{ sec.planned | money }}</span>{% endif %}
+        <span class="pct">{{ (pct | round(0) | int ~ '%') if pct is not none else 'no plan' }}</span></span></div>
+    <div class="track thin"><i class="{{ 'over' if pct and pct > 100.5 else ('warn' if pct and pct >= 85 else '') }}"
+      style="width: {{ ([pct, 100] | min | round(1)) if pct is not none else (100 if sec.spent else 0) }}%"></i></div>
+  </div>
+  {% for l in sec.envelopes %}
+  {% if l.fund %}
+  {# A fund: spending against what it holds this period (balance + this period's contribution). #}
+  {% set holds = l.budget_target or 0 %}
+  <a class="env" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <div class="row"><span>{{ l.name }} <span class="muted small">fund</span></span>
+      <span class="num">{{ l.actual | money }} <span class="muted">of {{ holds | money }}</span></span></div>
+    {% set fpct = ((l.actual / holds * 100) if holds > 0 else (100 if l.actual > 0 else 0)) %}
+    <div class="track"><i class="{{ 'over' if l.overflow else ('warn' if fpct >= 85 else '') }}"
+      style="width: {{ [[fpct, 100] | min, 0] | max | round(1) }}%"></i></div>
+    <div class="muted small env-note">{% if l.overflow %}{{ l.overflow | money }} past the fund{% else %}{{ l.fund_end | money }} left in the fund{% endif %}</div>
+  </a>
+  {% else %}
+  <a class="env" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <div class="row"><span>{{ l.name }}</span>
+      <span class="num">{{ l.actual | money }}{% if l.plan is not none %} <span class="muted">of {{ l.plan | money }}</span>{% endif %}</span></div>
+    {% set epct = ((l.actual / l.plan * 100) if l.plan else (100 if l.actual else 0)) %}
+    <div class="track"><i class="{{ 'over' if l.state == 'over' else ('warn' if l.state == 'partial' and epct >= 85 else '') }}"
+      style="width: {{ [epct, 100] | min | round(1) }}%"></i></div>
+    {% set note %}{% if l.state == 'rolled' %}{{ l.rolled_out | money }} left over → {% for n, c in l.rolled_to %}{{ n }} {{ c | money }}{{ ', ' if not loop.last }}{% endfor %}
+          {% elif l.state == 'unspent' %}Nothing spent; $0 counted
+          {% elif l.state == 'over' %}{{ (l.actual - l.plan) | money }} over
+          {% elif l.plan is not none and l.state != 'done' %}{{ (l.plan - l.actual) | money }} left
+          {% elif l.plan is not none and not s.is_open and l.actual < l.plan %}{{ (l.plan - l.actual) | money }} under
+          {% endif %}{% endset %}
+    {% if note | trim %}<div class="muted small env-note">{{ note | trim }}</div>{% endif %}
+  </a>
+  {% endif %}
+  {% endfor %}
+  {# The section's recurring envelopes: paid of planned. #}
+  {% for l in sec.recurring_lines %}
+  <a class="env" href="{{ url_for('pages.transactions', period=s.period.index, cat=l.subcategory_id) }}">
+    <div class="row"><span>{{ l.name }} <span class="muted small">recurring</span></span>
+      <span class="num">{{ l.actual | money }}{% if l.plan is not none %} <span class="muted">of {{ l.plan | money }}</span>{% endif %}</span></div>
+    {% set bpct = ((l.actual / l.plan * 100) if l.plan else (100 if l.actual else 0)) %}
+    <div class="track"><i class="{{ 'over' if l.plan and l.actual > l.plan else '' }}"
+      style="width: {{ [bpct, 100] | min | round(1) }}%"></i></div>
+    <div class="muted small env-note">{{ amount_state(l) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% if s.uncategorized_spent %}
+<div class="subcard section-card">
+  <a class="section-top plain" href="{{ url_for('pages.transactions', period=s.period.index, cat='uncategorized') }}">
+    <div class="row wrap"><h2>Uncategorized {{ info('uncategorized') }}</h2><span class="num">{{ s.uncategorized_spent | money }} <span class="pct">no plan</span></span></div>
+  </a>
+</div>
+{% endif %}
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

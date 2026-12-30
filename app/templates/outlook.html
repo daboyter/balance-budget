@@ -1,0 +1,156 @@
+{#
+  outlook.html: the Outlook page (outlook.py works out every number).
+  Each chart is an SVG that stretches to the card (preserveAspectRatio="none",
+  strokes kept 2px by vector-effect) with HTML axis labels placed by
+  percentage, so the text stays readable at phone width. Every column has a
+  data-tip that static/outlook.js shows on hover or tap, and a <title> for
+  when the script doesn't run.
+#}
+{% extends "base.html" %}
+{% block title %}Outlook · Balance{% endblock %}
+
+{% macro frame(c, h, label) -%}
+<div class="oc" style="--oc-h: {{ h }}px">
+  <div class="oc-y" aria-hidden="true">{% for t in c.yticks %}<span style="top: {{ t.pct }}%">{{ t.label }}</span>{% endfor %}</div>
+  <div class="oc-plot">
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" role="img" aria-label="{{ label }}">
+      {% for t in c.yticks %}<line class="oc-grid{{ ' oc-zero' if t.zero }}" x1="0" x2="1000" y1="{{ t.y }}" y2="{{ t.y }}"/>{% endfor %}
+      {{ caller() }}
+      {% for col in c.cols %}<rect class="oc-hit" x="{{ col.x }}" y="0" width="{{ col.w }}" height="1000" data-tip="{{ col.tip }}"><title>{{ col.tip | replace('|', ': ') }}</title></rect>{% endfor %}
+    </svg>
+    <div class="oc-x" aria-hidden="true">{% for t in c.xticks %}<span style="left: {{ t.pct }}%">{{ t.label }}</span>{% endfor %}</div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro lines(c) -%}
+{% for l in c.lines %}<path class="oc-line c{{ l.c }}{{ ' oc-dash' if l.dashed }}" d="{{ l.d }}"/>{% endfor %}
+{%- endmacro %}
+
+{% macro legend(names, start=1) -%}
+<ul class="oc-legend">{% for n in names %}<li><i class="sw c{{ loop.index0 + start }}"></i>{{ n }}</li>{% endfor %}</ul>
+{%- endmacro %}
+
+{% block content %}
+<div class="panel-head">
+  <h1>Outlook</h1>
+  <a class="small" href="{{ url_for('trends.trends_page') }}">Trends</a>
+</div>
+{% if o.have_year %}<p class="muted">Over the last year, <b>{{ o.avg_in | money }}</b> came in and <b>{{ o.avg_out | money }}</b> went out per pay period on average,
+  so <b>{{ o.avg_net | money }}</b> was left over each time. The next six paychecks plan <b>{{ o.six_avg | money }}</b> of spending each; the same weeks last year cost <b>{{ o.six_ly | money }}</b>.</p>
+{% else %}<p class="muted">The comparisons with last year fill in as pay periods end and history builds up.</p>{% endif %}
+
+<div class="oc-tiles">
+  <div class="panel oc-tile">
+    <span class="muted small">Amount Left this pay period</span>
+    <span class="oc-big {{ 'neg' if o.now.amount_left < 0 }}">{{ o.now.amount_left | money }}</span>
+    <span class="muted small">{{ o.now.period.label }}</span>
+  </div>
+  <div class="panel oc-tile">
+    <span class="muted small">Last year, average pay period</span>
+    <span class="oc-big">{{ o.avg_in | money }}</span>
+    <span class="muted small">came in; {{ o.avg_out | money }} went out</span>
+  </div>
+  <div class="panel oc-tile">
+    <span class="muted small">Next six paychecks, planned spending</span>
+    <span class="oc-big">{{ o.six_avg | money }}</span>
+    <span class="muted small">a paycheck; {{ o.six_ly | money }} in the same weeks last year</span>
+  </div>
+  <div class="panel oc-tile">
+    <span class="muted small">End of {{ o.planned_through.period.end.year }}, as planned</span>
+    <span class="oc-big {{ 'neg' if (o.end_planned or 0) < 0 }}">{{ o.end_planned | money }}</span>
+    <span class="muted small">{% for w in o.whatifs %}{{ o.end_whatif[loop.index0] | money }} with {{ w[0] | lower }}{{ '; ' if not loop.last }}{% endfor %}</span>
+  </div>
+</div>
+
+<h2>The last two years</h2>
+<div class="oc-grid2">
+  <section class="panel">
+    <h3>Money carried into each paycheck</h3>
+    <p class="muted small">Amount Left from the pay period before: roughly what's in checking when each paycheck lands.</p>
+    {% call frame(o.cushion, 200, 'Amount carried into each pay period') %}
+      <path class="oc-area c1" d="{{ o.cushion.area }}"/>
+      <path class="oc-line c1" d="{{ o.cushion.line }}"/>
+    {% endcall %}
+  </section>
+  <section class="panel">
+    <h3>Income and spending per paycheck</h3>
+    <p class="muted small">Spending includes transfers to savings; income includes money moved back from savings. A gap in income is a paycheck that landed a day early, before a holiday.</p>
+    {{ legend(['Income', 'Spending']) }}
+    {% call frame(o.inout, 200, 'Income and spending per pay period') %}
+      {% for col in o.inout.cols %}{% for b in col.bars %}<rect class="c{{ b.c }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"/>{% endfor %}{% endfor %}
+    {% endcall %}
+  </section>
+</div>
+<section class="panel">
+  <h3>Spending by section, each month</h3>
+  <p class="muted small">Full calendar months, up to the last two years. The six biggest sections keep their own color.</p>
+  {{ legend(o.monthly.legend) }}
+  {% call frame(o.monthly, 240, 'Monthly spending by section') %}
+    {% for col in o.monthly.cols %}{% for s in col.segs %}<rect class="c{{ s.c }}" x="{{ s.x }}" y="{{ s.y }}" width="{{ s.w }}" height="{{ s.h }}"/>{% endfor %}{% endfor %}
+  {% endcall %}
+</section>
+
+<h2>The next six paychecks</h2>
+<section class="panel">
+  <h3>What's planned in each pay period</h3>
+  <p class="muted small">Bars are the plans, by section. The solid line is the planned paycheck; the dashed line is what the same two weeks cost last year.
+    Where the dashed line sits above the bar, the plan is missing spending that usually happens.</p>
+  <ul class="oc-legend">{% for n in o.nextsix.legend %}<li><i class="sw c{{ loop.index }}"></i>{{ n }}</li>{% endfor %}
+    <li><i class="sw mark"></i>Paycheck</li><li><i class="sw mark dash"></i>Same weeks last year</li></ul>
+  {% call frame(o.nextsix, 240, 'Planned spending in the next six pay periods') %}
+    {% for col in o.nextsix.cols %}
+      {% for s in col.segs %}<rect class="c{{ s.c }}" x="{{ s.x }}" y="{{ s.y }}" width="{{ s.w }}" height="{{ s.h }}"/>{% endfor %}
+      {% for m in col.marks %}<line class="oc-mark{{ ' oc-dash' if m.dashed }}" x1="{{ m.x1 }}" x2="{{ m.x2 }}" y1="{{ m.y }}" y2="{{ m.y }}"/>{% endfor %}
+    {% endfor %}
+  {% endcall %}
+  <div class="oc-table">
+    <table>
+      <thead><tr><th>Pay period</th><th>Paycheck</th><th>Planned spending</th><th>Same weeks last year</th><th>Amount Left</th></tr></thead>
+      <tbody>
+      {% for r in o.table6 %}
+      <tr><td>{{ r.label }}</td><td>{{ r.income | money if r.income else 'none planned' }}</td><td>{{ r.planned | money }}</td>
+        <td>{{ r.last_year | money if r.last_year is not none else '—' }}</td><td class="{{ 'neg' if r.left < 0 }}">{{ r.left | money }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<h2>Through December {{ o.horizon.year }}</h2>
+<section class="panel">
+  <h3>Amount Left at the end of each pay period</h3>
+  <p class="muted small">As planned follows the plans in Balance{% if o.planned_through.period.end < o.horizon %} (they run through {{ o.planned_through.period.label }}){% endif %}.
+    {% if o.whatifs %}The what-if lines take a monthly amount out of the first paycheck of each month from {{ o.wstart_label }}, less anything already planned for it that month.{% endif %}
+    Like last year repeats last year's real income and spending in the same weeks, for comparison.</p>
+  <ul class="oc-legend">
+    <li><i class="sw line c1"></i>As planned</li>
+    {% for w in o.whatifs %}<li><i class="sw line c{{ loop.index + 1 }}"></i>{{ w[0] }} ({{ w[1] | money }} a month)</li>{% endfor %}
+    <li><i class="sw line dash c4"></i>Like last year</li>
+  </ul>
+  {% call frame(o.year, 260, 'Amount Left through December') %}{{ lines(o.year) }}{% endcall %}
+  <form class="oc-form" method="get" action="{{ url_for('outlook.outlook_page') }}">
+    <label for="oc-a">What-if 1, a month <input id="oc-a" name="a" inputmode="decimal" value="{{ o.form.a }}"></label>
+    <label for="oc-b">What-if 2, a month <input id="oc-b" name="b" inputmode="decimal" value="{{ o.form.b }}"></label>
+    <label for="oc-from">Starting <input id="oc-from" name="from" type="month" value="{{ o.form.from }}"></label>
+    <button type="submit">Show</button>
+    <a class="small" href="{{ url_for('outlook.outlook_page') }}">Reset</a>
+  </form>
+  <p class="muted small">{% if o.plan_avg is not none %}The plans ahead average <b>{{ o.plan_avg | money }}</b> of spending a paycheck; last year averaged <b>{{ o.avg_out | money }}</b>. The difference is spending the plans don't cover yet, so the planned lines hold only if spending stays inside the plan.{% endif %}
+    {% if o.three %}Months with three paychecks: {{ o.three | join(' and ') }}.{% endif %}</p>
+</section>
+
+<h2>Compared with last year</h2>
+<section class="panel">
+  <h3>If the next year went like the last one</h3>
+  <p class="muted small">Today's Amount Left, then each pay period repeats last year's income and spending in the same weeks{% if o.whatifs %}, with each what-if taken out{% endif %}.
+    {% if o.like_until %}It stops at {{ o.like_until.period.label }}, the last period with a year-earlier match.{% endif %}
+    {% if o.end_like is not none %}It ends at <b>{{ o.end_like | money }}</b>{% for w in o.whatifs %}, or <b>{{ o.end_like_whatif[loop.index0] | money }}</b> with {{ w[0] | lower }}{% endfor %}.{% endif %}</p>
+  <ul class="oc-legend">
+    <li><i class="sw line c4"></i>Like last year</li>
+    {% for w in o.whatifs %}<li><i class="sw line c{{ loop.index + 1 }}"></i>{{ w[0] }}</li>{% endfor %}
+  </ul>
+  {% call frame(o.compare, 240, 'Amount Left if the next year went like the last') %}{{ lines(o.compare) }}{% endcall %}
+</section>
+<script src="{{ url_for('static', filename='outlook.js') }}" defer></script>
+{% endblock %}

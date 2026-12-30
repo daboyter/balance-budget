@@ -1,0 +1,136 @@
+{#
+  trends.html: the long view, in four parts (trends.py builds the numbers).
+  Charts are small inline SVG bar charts drawn from the data on the server;
+  each bar has a <title>, so hovering (or a long press) shows its month and amount.
+#}
+{% extends "base.html" %}
+{% block title %}Trends · Balance{% endblock %}
+{% macro chart(c, months, cls='') -%}
+<svg class="spark {{ cls }}" viewBox="0 0 {{ c.width }} {{ c.height }}" preserveAspectRatio="none" role="img"
+     aria-label="Monthly bars, largest {{ c.top | money }}">
+  {% for x, y, w, h, v in c.bars %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="1.5"><title>{{ month_label(months[loop.index0]) }}: {{ v | money }}</title></rect>{% endfor %}
+</svg>
+{%- endmacro %}
+{% macro trend_tag(t) -%}
+{% if t is none %}<span class="muted small">—</span>
+{% elif t >= 10 %}<span class="tag up">↑ {{ t }}%</span>
+{% elif t <= -10 %}<span class="tag down">↓ {{ -t }}%</span>
+{% else %}<span class="tag flat">steady</span>{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="panel-head">
+  <h1>Trends <a class="small" href="{{ url_for('outlook.outlook_page') }}">Outlook</a></h1>
+  <span class="seg" role="group" aria-label="View">
+    {% for key, label in [('sections', 'Sections'), ('plans', 'Plan vs actual'), ('yoy', 'Year over year'), ('flow', 'Money flow')] %}
+    {% if view == key %}<span class="seg-on">{{ label }}</span>{% else %}<a href="{{ url_for('trends.trends_page', view=key) }}">{{ label }}</a>{% endif %}
+    {% endfor %}
+  </span>
+</div>
+<p class="muted small">{% if one_offs %}One-time lines ({{ one_offs | join(', ') }}) are left out so they don't flatten everything else.{% endif %}
+  {% if covers_card_gap and view in ('sections', 'flow') %}Card spending before {{ card_start.strftime('%b') }} {{ card_start.day }}, {{ card_start.year }} isn't in the data.{% endif %}</p>
+
+{% if view == 'sections' %}
+<div class="panel-head">
+  <h2>{% if section %}<a href="{{ url_for('trends.trends_page', view='sections', months=months) }}">Sections</a> › {{ section | title }}{% else %}Spending by section{% endif %}</h2>
+  <span class="seg" role="group" aria-label="Range">
+    {% for m in (12, 24) %}{% if months == m %}<span class="seg-on">{{ m }} months</span>{% else %}<a href="{{ url_for('trends.trends_page', view='sections', months=m, section=section) }}">{{ m }} months</a>{% endif %}{% endfor %}
+  </span>
+</div>
+<section class="panel">
+  <div class="row"><b>All spending</b><span class="num">{{ (d.grand // (d.months | length)) | money }} a month on average</span></div>
+  {{ chart(d.total_chart, d.months, 'big') }}
+  <div class="row muted small"><span>{{ month_label(d.months[0]) }}</span><span>{{ month_label(d.months[-1]) }}</span></div>
+</section>
+<div class="cards trend-cards">
+  {% for r in d.rows %}
+  {% set inner = not section and r.name != 'Uncategorized' %}
+  <{{ 'a' if inner else 'div' }} class="panel trend-card" {% if inner %}href="{{ url_for('trends.trends_page', view='sections', months=months, section=r.name) }}"{% endif %}>
+    <div class="row"><b>{{ r.name | title if not section else r.name }}</b>{{ trend_tag(r.trend) }}</div>
+    {{ chart(r.chart, d.months) }}
+    <div class="row muted small"><span>Average {{ r.avg | money }}/month</span><span>Total {{ r.total | money }}</span></div>
+  </{{ 'a' if inner else 'div' }}>
+  {% endfor %}
+</div>
+<p class="muted small">↑/↓ compares the last 3 months with the 3 before.{% if not section %} Tap a section to see its lines.{% endif %}</p>
+
+{% elif view == 'plans' %}
+<div class="panel-head">
+  <h2>Over plan, worst first</h2>
+  <span class="seg" role="group" aria-label="Range">
+    {% for n, label in ((12, '12 periods'), (26, '26 periods')) %}{% if n_periods == n %}<span class="seg-on">{{ label }}</span>{% else %}<a href="{{ url_for('trends.trends_page', view='plans', periods=n) }}">{{ label }}</a>{% endif %}{% endfor %}
+  </span>
+</div>
+<p class="muted small">The last {{ d.n }} pay periods that have ended{% if d.first %}, from {{ d.first.label }} {{ d.first.start.year }}{% endif %}.
+  Only periods where the line had a plan count.</p>
+<section class="panel">
+  <div class="pva head muted small"><span>Line</span><span>Over plan</span><span>Planned</span><span>Spent</span><span>Difference</span></div>
+  {% for r in d.rows %}
+  {% set diff = r.actual - r.planned %}
+  <div class="pva">
+    <span><b>{{ r.name }}</b><br><span class="muted small">{{ r.section | title }} · {{ r.kind }}</span></span>
+    <span>{{ r.over }} of {{ r.periods }}<div class="track thin"><i class="{{ 'over' if r.over * 2 > r.periods else 'warn' if r.over else '' }}" style="width: {{ (r.over / r.periods * 100) | round(1) }}%"></i></div></span>
+    <span class="num">{{ r.planned | money }}</span>
+    <span class="num">{{ r.actual | money }}</span>
+    <span class="num {{ 'neg' if diff > 0 else 'in' }}">{{ ('+' if diff > 0 else '') ~ (diff | money) }}</span>
+  </div>
+  {% endfor %}
+</section>
+{% if d.unplanned %}
+<section class="panel">
+  <h2>Spending with no plan</h2>
+  <p class="muted small">Lines that had spending in these periods but no plan at all.</p>
+  {% for sec, name, cents, per in d.unplanned %}
+  <div class="row"><span><b>{{ name }}</b> <span class="muted small">{{ sec | title }}</span></span>
+    <span class="num">{{ cents | money }} <span class="muted small">(~{{ per | money }}/period)</span></span></div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% elif view == 'yoy' %}
+<h2>{{ d.this_year }} vs {{ d.this_year - 1 }}, {{ d.span }}</h2>
+{% if d.card_gap %}<p class="muted small">{{ d.this_year - 1 }} is missing card spending before {{ card_start.strftime('%b') }} {{ card_start.day }}, {{ card_start.year }}, so it reads a little low.</p>{% endif %}
+<section class="panel">
+  <div class="yoy head muted small"><span>Section</span><span>{{ d.this_year - 1 }}</span><span>{{ d.this_year }}</span><span>Change</span></div>
+  {% for r in d.rows %}
+  <div class="yoy">
+    <span><b>{{ r.name | title }}</b></span>
+    <span class="num">{{ r.before | money }}</span>
+    <span class="num">{{ r.now | money }}</span>
+    <span class="num {{ 'neg' if r.change > 0 else 'in' }}">{{ ('+' if r.change > 0 else '') ~ (r.change | money) }}
+      {% if r.pct is not none %}<span class="pct">{{ ('+' if r.pct > 0 else '') ~ r.pct }}%</span>{% endif %}</span>
+  </div>
+  {% endfor %}
+  {% set ch = d.total_now - d.total_before %}
+  <div class="yoy total"><b>All</b><span class="num">{{ d.total_before | money }}</span><span class="num"><b>{{ d.total_now | money }}</b></span>
+    <span class="num {{ 'neg' if ch > 0 else 'in' }}">{{ ('+' if ch > 0 else '') ~ (ch | money) }}</span></div>
+</section>
+
+{% elif view == 'flow' %}
+<div class="panel-head">
+  <h2>Money flow</h2>
+  <span class="seg" role="group" aria-label="Range">
+    {% for m in (12, 24) %}{% if months == m %}<span class="seg-on">{{ m }} months</span>{% else %}<a href="{{ url_for('trends.trends_page', view='flow', months=m) }}">{{ m }} months</a>{% endif %}{% endfor %}
+  </span>
+</div>
+<div class="split">
+<section class="panel">
+  <div class="row"><b>In {{ d.in | money }} · Out {{ d.out | money }}</b>
+    <span class="num {{ 'in' if (d.in - d.out) >= 0 else 'neg' }}">{{ (d.in - d.out) | money }} left{% if d.rate is not none %} ({{ d.rate }}%){% endif %}</span></div>
+  <p class="muted small">Income</p>{{ chart(d.in_chart, d.months, 'big incoming') }}
+  <p class="muted small">Spending</p>{{ chart(d.out_chart, d.months, 'big') }}
+  <div class="flow head muted small"><span>Month</span><span>In</span><span>Out</span><span>Left</span></div>
+  {% for f in d.flow | reverse %}
+  <div class="flow"><span>{{ month_label(f.month, short=True) }}</span><span class="num">{{ f.in | money }}</span><span class="num">{{ f.out | money }}</span>
+    <span class="num {{ 'in' if f.left >= 0 else 'neg' }}">{{ f.left | money }}{% if f.rate is not none %} <span class="pct">{{ f.rate }}%</span>{% endif %}</span></div>
+  {% endfor %}
+</section>
+<section class="panel">
+  <h2>Top merchants</h2>
+  {% for name, (cents, count) in d.top %}
+  <a class="row merchant" href="{{ url_for('pages.transactions', q=name) }}"><span><b>{{ name }}</b> <span class="muted small">{{ count }}×</span></span>
+    <span class="num">{{ cents | money }}</span></a>
+  {% endfor %}
+</section>
+</div>
+{% endif %}
+{% endblock %}

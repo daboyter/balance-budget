@@ -1,0 +1,17 @@
+# Settings for the sample budget (the made-up Harper family). A good example of
+# how little a household's own family.toml needs: only what differs from
+# app/family.toml.
+[pay]
+first_payday = 2026-01-09
+
+[income]
+lines = ["Paycheck", "Part-time Job", "Miscellaneous Deposits", "Tax Return"]
+
+[card]
+name = "Rewards card"
+payment_in_checking = ["rewards card autopay"]
+payment_on_card = ["automatic payment - thank"]
+
+[outlook]
+what_ifs = [["Used minivan payment", 310], ["Bathroom loan", 145]]
+what_if_start = "2027-03"

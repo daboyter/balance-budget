@@ -183,7 +183,8 @@ def trends(view: str = "sections", months: int = 12, periods: int = 12, section:
 @mcp.tool()
 def import_bank_file(path: str, account: str = "", dry_run: bool = True) -> str:
     """Bring in a bank download from a file on this computer (QFX/OFX/QBO, or CSV with
-    account='Checking' or the card's name from family.toml). QFX files say which account they are.
+    account='Checking' or the card's name from family.toml). QFX files say whether they're checking
+    or a card; if the household has several cards, pass the card's name too.
     dry_run defaults to TRUE: it reports what would happen and saves nothing. Show the
     person the dry run, then call again with dry_run=false to save. Re-importing the
     same file is harmless (everything comes out as already here)."""

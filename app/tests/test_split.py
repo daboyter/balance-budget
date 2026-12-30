@@ -21,7 +21,7 @@ from test_api import api, get, post  # noqa: F401  (api fixture)
 
 def _setup(conn):
     chk = db.account_id(conn, config.ACCOUNT_CHECKING)
-    card = db.account_id(conn, config.ACCOUNT_CARD)
+    card = db.account_id(conn, config.CARDS[0].name)
     grocery = store.add_subcategory(conn, "FOOD", "Grocery", "envelope", USER)
     house = store.add_subcategory(conn, "HOUSING", "Household Goods", "envelope", USER)
     vet = store.add_subcategory(conn, "PETS", "Vet", "envelope", USER)
@@ -103,7 +103,7 @@ def test_spread_counts_payments_when_they_come_out(conn):
     # the bank's line for a payment confirms the typed one (same amount, near its date)
     inc = Incoming(date=dates[1] + timedelta(days=1), description="MY CARD PLAN", cents=-10400,
                    source=config.SOURCE_BANK, fitid="p2")
-    r = importer._run(conn, [inc], config.ACCOUNT_CARD, USER, "bank-file")
+    r = importer._run(conn, [inc], config.CARDS[0].name, USER, "bank-file")
     assert not r.added and (len(r.upgraded) == 1 or len(r.uncertain) == 1)
 
 

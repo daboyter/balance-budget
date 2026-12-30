@@ -14,6 +14,7 @@ Two kinds of values live here:
 
 import os
 import pathlib
+from dataclasses import dataclass
 from datetime import date
 
 try:
@@ -77,18 +78,48 @@ DETAIL_GROUPS = ["Groceries", "Gas", "Restaurant", "Other"]
 # ── accounts ─────────────────────────────────────────────────────────────────
 # Which bank account a transaction came from. Only a name and a kind are
 # kept, never an account number: a QFX file says whether it's a bank or a
-# credit card statement, which is enough to tell these two apart. (A second
-# card would need more than that; AGENTS.md has notes.)
+# credit card statement, which is enough to tell checking from a card. With
+# more than one card, whoever uploads a file says which card it's from.
 
 ACCOUNT_CHECKING = "Checking"
-ACCOUNT_CARD = FAMILY["card"]["name"]
-ACCOUNTS = [(ACCOUNT_CHECKING, "checking"), (ACCOUNT_CARD, "credit_card")]
 
-# How a card payment looks on each side (lowercase text the bank uses). The
-# checking side is the money leaving; the card side is the credit that pays
-# the balance down. importer.pair_card_payments matches them up.
-CARD_PAYMENT_CHECKING_PATTERNS = [p.lower() for p in FAMILY["card"]["payment_in_checking"]]
-CARD_PAYMENT_CARD_PATTERNS = [p.lower() for p in FAMILY["card"]["payment_on_card"]]
+
+@dataclass(frozen=True)
+class Card:
+    """
+    One credit card. The patterns are how its payment looks on each side
+    (lowercase text the bank uses): in checking it's the money leaving, on the
+    card it's the credit that pays the balance down.
+    importer.pair_card_payments matches them up.
+    """
+    name: str
+    in_checking: tuple
+    on_card: tuple
+
+
+def _cards():
+    first = FAMILY["card"]
+    others = FAMILY.get("another_card", [])
+    if not isinstance(others, list):
+        raise ConfigError("[[another_card]] needs two square brackets on each side")
+    out = []
+    for c in [first] + others:
+        name = c.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError("every [[another_card]] needs a name")
+        if name.lower() in [ACCOUNT_CHECKING.lower()] + [o.name.lower() for o in out]:
+            raise ConfigError(f"two accounts are called {name!r}; give each card its own name")
+        words = {}
+        for key in ("payment_in_checking", "payment_on_card"):
+            words[key] = c.get(key, first[key] if key == "payment_on_card" else None)
+            if not isinstance(words[key], list) or not all(isinstance(p, str) and p.strip() for p in words[key]):
+                raise ConfigError(f'{name}: {key} must be a list of your bank\'s wording, like ["card autopay"]')
+        out.append(Card(name, *(tuple(p.lower() for p in words[k]) for k in ("payment_in_checking", "payment_on_card"))))
+    return out
+
+
+CARDS = _cards()
+ACCOUNTS = [(ACCOUNT_CHECKING, "checking")] + [(c.name, "credit_card") for c in CARDS]
 CARD_PAYMENT_EARLY_DAYS = 5        # the card may post the credit up to this many days before checking...
 CARD_PAYMENT_LATE_DAYS = 7         # ...or this many days after
 # A checking payment with no card-side credit (it paid for purchases from

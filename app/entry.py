@@ -124,6 +124,7 @@ def upload():
 
 def upload_page(c, result=None):
     return render_template("upload.html", result=result, accounts=[name for name, _ in config.ACCOUNTS],
+                           several_cards=len(config.CARDS) > 1,
                            taught=pastelayout.loads(db.get_setting(c, pastelayout.SETTING)) is not None)
 
 

@@ -30,13 +30,14 @@ sections = ["GIVE", "SAVE + INVEST", "HOUSING", "UTILITIES", "FOOD", "TRANSPORTA
             "EVENTS + HOLIDAYS", "DEBT"]
 
 [card]
-# The one credit card Balance tracks beside checking. Its purchases count in
+# The credit card Balance tracks beside checking. Its purchases count in
 # their own categories, so the payment from checking must not count as well.
 name = "Credit card"
 # How that payment reads on each side (lowercase, any part of the bank's text).
 # Look at your own statements and put your bank's wording here.
 payment_in_checking = ["credit card payment", "card autopay", "credit crd"]
 payment_on_card = ["payment thank you", "automatic payment - thank"]
+# More than one card? See the end of this section.
 # Where a payment goes when no matching credit turns up on the card (it paid
 # for purchases from before your card downloads start): [section, line].
 unmatched_payment = ["DEBT", "Credit Card"]
@@ -46,6 +47,17 @@ unmatched_payment = ["DEBT", "Credit Card"]
 # as [section, line].
 # Example: [["HOUSING", "New Roof"]]
 one_offs = []
+# Every card after the first gets a block like this in your own family.toml
+# (two square brackets, once per card). Add one whenever you like; there's no
+# need to start over. payment_on_card can be left out if it's worded like the
+# first card's. Two cards from one bank may well share the same wording:
+# that's fine, the amounts tell the payments apart.
+#
+#   [[another_card]]
+#   name = "Store card"
+#   payment_in_checking = ["store card epay"]
+#   payment_on_card = ["payment received"]
+
 
 [pace]
 # The "on pace to be left over" figures on the period page skip these: needs,

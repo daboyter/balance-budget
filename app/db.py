@@ -27,7 +27,7 @@ How the budget is stored
   sections          the expense groups + INCOME, in display order
   subcategories     the rows of the budget: 'Grocery', 'Mortgage', 'Paycheck', ...
   plans             planned amount per pay period per subcategory
-  accounts          Checking and the credit card (names only, never numbers)
+  accounts          Checking and the credit cards (names only, never numbers)
   transactions      every purchase, deposit and transfer (a split or spread
                     charge is an ignored parent plus counted child rows)
   actual_adjustments  amounts that count as actuals with no transactions
@@ -339,7 +339,7 @@ def migrate(conn):
 def seed_fixed_rows(conn):
     """
     The rows every budget has: the starting sections, the income subcategories
-    and the two accounts. (Sections added later on the Budget lines page live
+    and the accounts (a card added to family.toml later appears here). (Sections added later on the Budget lines page live
     only in the table; config.SECTIONS is just the starting set.) INSERT OR IGNORE makes this a no-op once they exist, so it
     runs on every start. The expense lines come from start.py's starter set or
     the Budget lines page, not from here.

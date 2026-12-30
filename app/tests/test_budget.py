@@ -104,7 +104,7 @@ def test_history_categorizes_a_known_merchant(conn, subs):
 
 def test_card_file_goes_to_the_card_and_payment_is_a_transfer(conn, subs):
     r = importer.import_bank_file(conn, qfx(("20260904", "-25.10", "C1", "AMAZON MKTPL"), card=True), "e.qfx", USER)
-    assert r.account == config.ACCOUNT_CARD
+    assert r.account == config.CARDS[0].name
     importer.import_bank_file(conn, qfx(("20260905", "-200.00", "P1", "AMAZON CORP SYF PAYMNT")), "f.qfx", USER)
     pay = conn.execute("SELECT * FROM transactions WHERE fitid = 'P1'").fetchone()
     assert pay["kind"] == "transfer" and pay["subcategory_id"] is None
@@ -117,7 +117,7 @@ def test_csv_needs_an_account_and_wrong_account_is_refused(conn, subs):
         importer.import_bank_file(conn, "Date,Description,Amount\n09/04/2026,X,-1.00\n", "g.csv", USER)
     with pytest.raises(importer.BankFileError):
         importer.import_bank_file(conn, qfx(("20260904", "-1.00", "Z", "X")), "h.qfx", USER,
-                                  account=config.ACCOUNT_CARD)
+                                  account=config.CARDS[0].name)
 
 
 def test_uncertain_match_waits_in_review_and_merges(conn, subs):

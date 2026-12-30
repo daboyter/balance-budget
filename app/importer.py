@@ -29,6 +29,7 @@ Review lists them, since they're a matter of time passing, not of an import.
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -83,18 +84,22 @@ class Result:
 def import_bank_file(conn, text, filename, username, account=None, commit=True):
     """
     `account` is an account name (config.ACCOUNT_*). A QFX/OFX file says
-    whether it's checking or a credit card, so it can be left out; a CSV
-    can't say, so it's required then (and must agree with the file if both
-    are known).
+    whether it's checking or a credit card, so it can be left out unless
+    there are several cards; a CSV can't say, so it's required then. It must
+    agree with the file if both are known.
     """
     parsed = ofx.parse_bank_text(text, filename)
-    by_kind = {kind: name for name, kind in config.ACCOUNTS}
-    if parsed.account_kind and account and by_kind[parsed.account_kind] != account:
-        raise BankFileError(f"{filename} is a {parsed.account_kind.replace('_', ' ')} statement, "
-                           f"not {account}")
-    account = account or by_kind.get(parsed.account_kind)
-    if account is None:
-        raise BankFileError(f"{filename} doesn't say which account it's from; choose the account")
+    could_be = [name for name, kind in config.ACCOUNTS if parsed.account_kind in (None, kind)]
+    if account and account not in could_be:
+        raise BankFileError(f"{filename} is a {parsed.account_kind.replace('_', ' ')} statement, not {account}"
+                            if parsed.account_kind else f"There's no account called {account}")
+    if not account:
+        if len(could_be) > 1:
+            raise BankFileError(f"{filename} is from a credit card, but doesn't say which one; choose the card"
+                                if parsed.account_kind else
+                                f"{filename} doesn't say which account it's from; choose the account")
+        account = could_be[0]
+    _refuse_another_cards_file(conn, parsed.items, account, filename)
     sha = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
     result = _run(conn, parsed.items, account, username, kind="bank-file", filename=filename, sha=sha)
     result.skipped += parsed.skipped
@@ -106,6 +111,28 @@ def import_bank_file(conn, text, filename, username, account=None, commit=True):
                       result.import_id))
     _finish(conn, result, username, commit)
     return result
+
+
+def _refuse_another_cards_file(conn, items, account, filename):
+    """
+    With several cards it's easy to pick the wrong one, and then every charge
+    counts twice. The bank's own ids give it away: if most of this file is
+    already in Balance under another account, stop. (Id, date and amount all
+    have to match, because two banks can number their charges alike.)
+    """
+    ids = [i for i in items if i.fitid]
+    if not ids:
+        return
+    here = db.account_id(conn, account)
+    elsewhere = Counter()
+    for i in ids:
+        for r in conn.execute("SELECT a.name FROM transactions t JOIN accounts a ON a.id = t.account_id "
+                              "WHERE t.fitid = ? AND t.date = ? AND t.cents = ? AND t.account_id != ?",
+                              (i.fitid, i.date.isoformat(), i.cents, here)):
+            elsewhere[r["name"]] += 1
+    for name, n in elsewhere.most_common(1):
+        if n * 2 > len(ids):
+            raise BankFileError(f"{filename} looks like it's from {name}, not {account}: its charges are already there")
 
 
 def _now_as_of(today=None):
@@ -212,20 +239,30 @@ def pair_card_payments(conn, username):
     an expense (DEBT / Credit Card) so that money still counts. A card credit
     with no checking side (paid from somewhere else) is a transfer.
 
+    With several cards, a payment is matched only to a credit on a card whose
+    wording it fits. Cards from one bank often share that wording; then the
+    amount and the date decide.
+
     Runs after every import and settles every payment each time, so it
     doesn't matter which file arrives first.
     """
-    checking, card = (db.account_id(conn, a) for a in (config.ACCOUNT_CHECKING, config.ACCOUNT_CARD))
     text = "LOWER(merchant || ' ' || COALESCE(bank_description, ''))"
-    like = lambda pats: " OR ".join(f"{text} LIKE ?" for _ in pats)
-    pays = conn.execute(
-        f"SELECT id, date, cents, kind, subcategory_id FROM transactions WHERE account_id = ? AND cents < 0 "
-        f"AND possible_duplicate_of IS NULL AND ({like(config.CARD_PAYMENT_CHECKING_PATTERNS)}) ORDER BY date",
-        [checking] + [f"%{p}%" for p in config.CARD_PAYMENT_CHECKING_PATTERNS]).fetchall()
-    credits = conn.execute(
-        f"SELECT id, date, cents, kind, subcategory_id FROM transactions WHERE account_id = ? AND cents > 0 "
-        f"AND possible_duplicate_of IS NULL AND ({like(config.CARD_PAYMENT_CARD_PATTERNS)}) ORDER BY date",
-        [card] + [f"%{p}%" for p in config.CARD_PAYMENT_CARD_PATTERNS]).fetchall()
+
+    def find(account, sign, patterns):
+        if not patterns:
+            return []
+        return conn.execute(
+            f"SELECT id, date, cents, kind, subcategory_id FROM transactions WHERE account_id = ? AND cents {sign} 0 "
+            f"AND possible_duplicate_of IS NULL AND ({' OR '.join(f'{text} LIKE ?' for _ in patterns)}) ORDER BY date",
+            [db.account_id(conn, account)] + [f"%{p}%" for p in patterns]).fetchall()
+
+    pays, credits, cards_for = {}, [], {}               # cards_for: payment id -> the cards its wording fits
+    for card in config.CARDS:
+        for p in find(config.ACCOUNT_CHECKING, "<", card.in_checking):
+            pays[p["id"]] = p
+            cards_for.setdefault(p["id"], set()).add(card.name)
+        credits += [(card.name, c) for c in find(card.name, ">", card.on_card)]
+    pays = sorted(pays.values(), key=lambda p: (p["date"], p["id"]))
 
     unpaired_sub = store.subcategory_id(conn, *config.CARD_UNPAIRED_PAYMENT)
     if unpaired_sub is None and pays:
@@ -240,8 +277,8 @@ def pair_card_payments(conn, username):
     for p in pays:
         pd = date.fromisoformat(p["date"])
         best = None
-        for c in credits:
-            if c["id"] in taken or c["cents"] != -p["cents"]:
+        for name, c in credits:
+            if c["id"] in taken or c["cents"] != -p["cents"] or name not in cards_for[p["id"]]:
                 continue
             gap = (date.fromisoformat(c["date"]) - pd).days
             if -config.CARD_PAYMENT_EARLY_DAYS <= gap <= config.CARD_PAYMENT_LATE_DAYS:
@@ -255,7 +292,7 @@ def pair_card_payments(conn, username):
         else:
             settle(p, config.KIND_SPEND, unpaired_sub)
             unpaired += 1
-    for c in credits:
+    for _name, c in credits:
         if c["id"] not in taken:
             settle(c, config.KIND_TRANSFER)
     return {"paired": pairs, "unpaired_checking": unpaired, "unpaired_card": len(credits) - len(taken)}

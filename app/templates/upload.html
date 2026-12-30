@@ -40,7 +40,7 @@
     It's read and then thrown away; only the transactions are kept. Uploading the same file twice is harmless.</p>
   <label for="file" class="sr">Bank file</label>
   <input id="file" name="file" type="file" accept=".qfx,.ofx,.qbo,.csv,.txt" required>
-  <label for="account">Account <span class="muted small">(only needed for a CSV)</span>
+  <label for="account">Account <span class="muted small">({{ 'needed for a card, or a CSV' if several_cards else 'only needed for a CSV' }})</span>
     <select id="account" name="account">
       <option value="">From the file</option>
       {% for a in accounts %}<option value="{{ a }}">{{ a }}</option>{% endfor %}

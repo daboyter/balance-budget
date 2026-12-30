@@ -32,8 +32,8 @@ def run(code, tmp_path, stdin="", **env):
 def test_a_family_file_only_needs_what_differs(tmp_path):
     (tmp_path / "family.toml").write_text('[pay]\nfirst_payday = 2027-01-06\nperiod_days = 7\n[card]\nname = "Blue card"\n')
     r = run("import config, periods\nfrom datetime import date\n"
-            "print(config.ACCOUNT_CARD, periods.period_for(date(2027, 1, 14)).index, config.SECTIONS[0], "
-            "len(config.CARD_PAYMENT_CARD_PATTERNS))", tmp_path)
+            "print(config.CARDS[0].name, periods.period_for(date(2027, 1, 14)).index, config.SECTIONS[0], "
+            "len(config.CARDS[0].on_card))", tmp_path)
     assert r.stdout.split() == ["Blue", "card", "1", "GIVE", "2"], r.stderr
 
 

@@ -106,6 +106,11 @@ assert r.card_payments['unpaired_checking'] == 0 and r.uncategorized == 1
 pathlib.Path(TODAY).write_text('2027-01-16')
 r = importer.import_pending_paste(c, files['3'].read_text(), 'demo')
 assert len(r.added) == 4 and r.bank_check.diff_cents == 0
+import pastelayout                                                 # the same four charges, laid out another bank's way
+other = files['o'].read_text()
+pieces = pastelayout.pieces(other)
+r = importer.import_pending_paste(c, other, 'demo', layout=pastelayout.guess(pieces))
+assert len(r.added) == 0 and r.duplicates == 4 and not r.skipped
 pathlib.Path(TODAY).write_text('2027-01-25')
 r = bank('4')
 assert len(r.uncertain) == 1 and r.bank_check.level == 'off'      # the hardware store's changed amount

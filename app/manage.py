@@ -135,7 +135,10 @@ def import_bank(conn, path, account, dry_run, user):
 
 
 def import_pending(conn, path, dry_run, user):
-    r = importer.import_pending_paste(conn, Path(path).read_text(), user, commit=not dry_run)
+    try:
+        r = importer.import_pending_paste(conn, Path(path).read_text(encoding="utf-8"), user, commit=not dry_run)
+    except importer.BankFileError as e:
+        sys.exit(str(e))
     _print_import(r, dry_run)
 
 

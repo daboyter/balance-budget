@@ -37,6 +37,7 @@ import clock
 import config
 import db
 import ofx
+import pastelayout
 import pending
 import store
 from ledger import History, classify
@@ -46,6 +47,10 @@ from money import fmt
 
 class BankFileError(ValueError):
     """The file can't be imported as given; the message says why and what to do."""
+
+
+class UnknownLayout(BankFileError):
+    """A pending list Balance can't read yet. The Upload page answers this with the teaching form (entry.py)."""
 
 
 @dataclass
@@ -108,16 +113,44 @@ def _now_as_of(today=None):
     return f"{today or clock.today()}T{db.now()[11:]}"
 
 
-def import_pending_paste(conn, text, username, today=None, commit=True):
-    """The pending list from the bank's website: always the checking account."""
-    parsed = pending.parse_pending_text(text, today=today)
-    result = _run(conn, parsed.items, config.ACCOUNT_CHECKING, username, kind="pending-paste")
-    result.skipped += parsed.skipped_lines
-    if parsed.current_balance_cents is not None:
-        result.balance_cents = parsed.current_balance_cents
+def _read_pending(conn, text, today, layout):
+    """(charges, the bank's balance or None, what couldn't be read) from a pasted pending list."""
+    if layout is None:
+        # The layout somebody taught comes first: they've seen how it reads
+        # their list. Then the one Balance has always known.
+        taught = pastelayout.loads(db.get_setting(conn, pastelayout.SETTING))
+        if taught:
+            r = pastelayout.read(pastelayout.pieces(text), taught, today)
+            if r.good:
+                return _taught_reading(r)
+        parsed = pending.parse_pending_text(text, today=today)
+        if parsed.items and len(parsed.skipped_lines) <= len(parsed.items):
+            return parsed.items, parsed.current_balance_cents, parsed.skipped_lines
+        raise UnknownLayout("Balance doesn't recognize how this list is laid out. Paste it on the Upload page, "
+                            "which will ask what each part is.")
+    return _taught_reading(pastelayout.read(pastelayout.pieces(text), layout, today))
+
+
+def _taught_reading(r):
+    """Leftovers matter only when an amount is among them; otherwise they're column headings and buttons."""
+    return r.items, r.balance_cents, r.left_over if r.money_missed else []
+
+
+def import_pending_paste(conn, text, username, today=None, commit=True, layout=None):
+    """
+    The pending list from the bank's website: always the checking account.
+    `layout` (pastelayout.py) reads it one particular way; without it, the
+    saved layout and the built-in one are tried. Raises UnknownLayout when
+    neither fits.
+    """
+    items, balance, skipped = _read_pending(conn, text, today, layout)
+    result = _run(conn, items, config.ACCOUNT_CHECKING, username, kind="pending-paste")
+    result.skipped += skipped
+    if balance is not None:
+        result.balance_cents = balance
         conn.execute("INSERT INTO balance_snapshots (account_id, as_of, cents, source, import_id) "
                      "VALUES (?, ?, ?, 'pending-paste', ?)",
-                     (db.account_id(conn, config.ACCOUNT_CHECKING), _now_as_of(today), parsed.current_balance_cents,
+                     (db.account_id(conn, config.ACCOUNT_CHECKING), _now_as_of(today), balance,
                       result.import_id))
     _finish(conn, result, username, commit)
     return result

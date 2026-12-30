@@ -54,10 +54,13 @@
   <input type="hidden" name="kind" value="paste">
   <h2>Pending list</h2>
   <p class="muted small">On the bank's website, select the recent transactions (merchant, Pending, date, amount, balance),
-    copy, and paste here. Checking account only.</p>
+    copy, and paste here. Checking account only. If your bank lays it out some other way, Balance will ask what each part is.</p>
   <label for="paste" class="sr">Pending list</label>
   <textarea id="paste" name="paste" rows="10" placeholder="DAIRY QUEEN #12345&#10;Pending&#10;Sep 4&#10;$29.23&#10;$1,000.00"></textarea>
   <button type="submit" class="primary">Import pending list</button>
+  <button type="submit" name="teach" value="1" class="small-btn">{{ 'Teach the layout again' if taught else 'It read my list wrong: teach it' }}</button>
+  {% if taught %}<p class="muted small">Balance is using the layout you taught it.
+    <button type="submit" class="link" formaction="{{ url_for('entry.forget_layout') }}">Forget it</button></p>{% endif %}
 </form>
 </div>
 {% endblock %}

@@ -25,6 +25,7 @@ Files in this folder
   money.py     amounts as integer cents
   ofx.py       reads QFX/OFX/CSV bank files (never the account number)
   pending.py   reads the pending list pasted from the bank's website
+  pastelayout.py  reads one laid out some other way, once a person has labeled its parts
   merchants.py merchant-name matching and the Merchant Map rules
   ledger.py    "is this transaction new, or one we already have?"
   importer.py  brings a bank file or paste into the database

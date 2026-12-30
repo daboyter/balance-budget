@@ -16,7 +16,9 @@ status that isn't Pending/Posted. So instead of counting to five, the parser
 walks the lines anchored on the status line, the one line that's always
 recognizable.
 
-The pending paste always comes from the checking account's page.
+The pending paste always comes from the checking account's page. A list laid
+out some other way is read by pastelayout.py, once somebody has shown Balance
+what its parts are.
 """
 
 import clock

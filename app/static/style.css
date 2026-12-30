@@ -546,3 +546,15 @@ main h3 { font-family: var(--round); font-size: 1.02rem; margin: 0; }
 /* Recurring bills: a stripe and section name in the section's color. */
 .bill[class*="acc-"] { border-left: 3px solid var(--acc); padding-left: 10px; }
 .bill[class*="acc-"] .sec-label { color: var(--acc); font-weight: 600; }
+
+/* ── teaching a pending-list layout (teach.html) ── */
+.teach { display: grid; gap: 6px; }
+.teach label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 11rem); gap: 10px; align-items: center;
+  padding: 4px 0 4px 10px; border-left: 3px solid transparent; font-weight: 400; color: var(--muted); }
+.teach label.on { border-left-color: var(--teal); color: var(--text); }
+.teach span { overflow-wrap: break-word; min-width: 0; }
+.teach-signs { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.teach-signs legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.oc-table .teach-list th:nth-child(2) { text-align: left; }
+.oc-table .teach-list td:nth-child(2) { white-space: normal; overflow-wrap: break-word; text-align: left; }
+.money-in { color: var(--forest-text); font-weight: 700; }

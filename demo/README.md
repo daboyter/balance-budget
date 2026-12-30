@@ -43,6 +43,8 @@ Press **Split**. The blank one gets the rest, $27.25, so nobody has to do the ma
 
 Press the button in the top bar. Then open `3-pending-list-jan-16.txt`, copy all of it, and paste it into the **Pending list** box on Upload. This is what you'd copy off the bank's website to see charges that haven't posted yet.
 
+**Your bank's page looks nothing like that?** `other-bank-list-jan-16.txt` is the same four charges the way another bank might show them. Paste that in too. Balance doesn't recognize it, so it shows you its guess at what each part is, and how the whole list reads. Fix a label if you like, then press **Looks right**. All four come back as **already here**, because they are, and it'll know that layout from now on.
+
 ### 6. Skip ahead to January 25
 
 The pay period ended on the 21st, so a new one is on screen. Upload `4-checking-jan-25.qfx`:

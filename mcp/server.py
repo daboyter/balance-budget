@@ -198,7 +198,8 @@ def import_bank_file(path: str, account: str = "", dry_run: bool = True) -> str:
 def import_pending(text: str = "", path: str = "", dry_run: bool = True) -> str:
     """Bring in the pending list copied off the bank's website (checking only): pass the
     pasted text, or a path to a text file holding it. dry_run defaults to TRUE; call again
-    with dry_run=false to save."""
+    with dry_run=false to save. If the layout isn't recognized, the person teaches it once
+    on the Upload page; after that it works here too."""
     def run():
         body_text = text or (_read_file(path)[1] if path else "")
         return _call("POST", "/api/import/pending", {"text": body_text, "dry_run": dry_run})

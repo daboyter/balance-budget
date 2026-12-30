@@ -10,6 +10,11 @@ Pages
   /upload    a bank download (QFX / OFX / QBO / CSV) or the pending list
              pasted from the bank's website. The file is read in memory and
              never saved: it carries the account number.
+  /upload/teach
+             the form for a pending list Balance can't read: label the parts
+             of one charge, see how the whole list reads, then import it.
+             The pasted text rides along in the form; only the labels are
+             kept, never the text (pastelayout.py).
 """
 
 from datetime import date
@@ -20,6 +25,7 @@ import clock
 import config
 import db
 import importer
+import pastelayout
 import store
 from money import parse_cents
 from pages import category_choices
@@ -94,6 +100,8 @@ def upload():
                 text = request.form.get("paste", "")
                 if not text.strip():
                     raise importer.BankFileError("Paste the pending list first.")
+                if request.form.get("teach"):
+                    return teach_page(text)
                 result = importer.import_pending_paste(c, text, user)
             else:
                 f = request.files.get("file")
@@ -102,11 +110,84 @@ def upload():
                 text = f.read().decode("utf-8", "replace")        # in memory only, never written to disk
                 result = importer.import_bank_file(c, text, f.filename, user,
                                                    account=request.form.get("account") or None)
+        except importer.UnknownLayout:
+            c.rollback()
+            return teach_page(request.form["paste"], new=True)
         except importer.BankFileError as e:
             c.rollback()
             flash(str(e), "error")
             return redirect(url_for("entry.upload"))
         db.audit(c, user, "upload-page", result.account)
         c.commit()
-    return render_template("upload.html", result=result,
-                           accounts=[name for name, _ in config.ACCOUNTS])
+    return upload_page(c, result)
+
+
+def upload_page(c, result=None):
+    return render_template("upload.html", result=result, accounts=[name for name, _ in config.ACCOUNTS],
+                           taught=pastelayout.loads(db.get_setting(c, pastelayout.SETTING)) is not None)
+
+
+# ── teaching a pending-list layout ───────────────────────────────────────────
+
+def teach_page(text, new=False, pieces=None, layout=None, labels=None, signs=None):
+    """
+    The form, with the list below it as the layout on screen reads it. Without
+    a layout or labels it starts from a guess. `labels` ({piece number: role})
+    is what somebody just chose, kept as they left it when it needs fixing.
+    """
+    pieces = pastelayout.pieces(text) if pieces is None else pieces
+    if not pieces:
+        flash("Paste the pending list first.", "error")
+        return redirect(url_for("entry.upload"))
+    guessed = layout is None and labels is None
+    if guessed:
+        layout = pastelayout.guess(pieces)
+    rows = pastelayout.window(pieces, layout)
+    if guessed and layout:
+        # Read the list by the labels on screen, so what's shown and what's imported can't differ.
+        layout = pastelayout.from_labels(pieces, {n: role for _p, n, role in rows}, layout["signs"])
+    if labels is not None:
+        rows = [(pieces[n], n, role) for n, role in sorted(labels.items()) if n < len(pieces)]
+    return render_template("teach.html", text=text, rows=rows, new=new, guessed=guessed, roles=pastelayout.ROLES,
+                           signs=signs or (layout["signs"] if layout else "plain"),
+                           shown=pastelayout.dumps(layout) if layout else "",
+                           reading=pastelayout.read(pieces, layout) if layout else None)
+
+
+@bp.route("/upload/teach", methods=["GET", "POST"])
+def teach():
+    if request.method == "GET":                      # a reload or a bookmark: there's no list to show
+        return redirect(url_for("entry.upload"))
+    c, user, f = conn(), g.user["username"], request.form
+    text, pieces = f.get("paste", ""), pastelayout.pieces(f.get("paste", ""))
+    labels = {int(k[5:]): v for k, v in f.items() if k.startswith("part-") and k[5:].isdigit()}
+    signs = f.get("signs", "plain")
+    try:
+        layout = pastelayout.from_labels(pieces, labels, signs)
+    except pastelayout.LayoutError as e:
+        flash(str(e), "error")
+        return teach_page(text, pieces=pieces, labels=labels, signs=signs)
+    again = dict(pieces=pieces, layout=layout, labels=labels, signs=signs)
+    if f.get("do") != "save":
+        return teach_page(text, **again)
+    # Import only what was on screen: labels changed since the last look get shown first.
+    if f.get("shown") != pastelayout.dumps(layout):
+        flash("You changed something, so here's the list again. Nothing is imported yet.")
+        return teach_page(text, **again)
+    if not pastelayout.read(pieces, layout).items:
+        flash("No charges could be read that way. Try different labels.", "error")
+        return teach_page(text, **again)
+    store.set_setting(c, pastelayout.SETTING, pastelayout.dumps(layout), user)
+    result = importer.import_pending_paste(c, text, user, layout=layout)      # commits the layout too
+    db.audit(c, user, "upload-page", result.account)
+    c.commit()
+    return upload_page(c, result)
+
+
+@bp.route("/upload/forget-layout", methods=["POST"])
+def forget_layout():
+    c = conn()
+    store.set_setting(c, pastelayout.SETTING, "", g.user["username"])
+    c.commit()
+    flash("Forgotten. The next list Balance can't read will bring the questions back.")
+    return redirect(url_for("entry.upload"))

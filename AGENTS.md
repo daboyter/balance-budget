@@ -33,7 +33,7 @@ Go in this order. Most households need settings, not code.
 
 - **Paid twice a month, or monthly.** `app/periods.py` assumes every period is the same length. Keep its three jobs (`period_at`, `period_for`, `Period`) and work the dates out differently. Then find every use of `PERIOD_DAYS`: the pace figures in `budget.py` need the period's own length, and `LIKE_LAST_YEAR` in `outlook.py` becomes 24 or 12. Do this before there's data.
 - **A second card or account.** A QFX file only tells Balance "checking" or "credit card" (`app/ofx.py`), and account numbers are never kept. Add accounts to `config.ACCOUNTS`, add a choice on the Upload page, and handle each card in `importer.pair_card_payments` and `import_bank_file` (`by_kind` assumes one account of each kind).
-- **A different pending-list layout.** `app/pending.py` looks for a merchant, Pending or Posted, a date and an amount, each on its own line. Get a sample with the names and amounts changed.
+- **A pending list the teaching form can't handle.** `app/pending.py` reads one built-in layout; for any other, the Upload page has the person label one charge and `app/pastelayout.py` finds the rest. Let them try that first: it needs no code, and you never see their data. If it still fails, get a sample with the names and amounts changed and add it to `tests/test_pastelayout.py`.
 - **Another currency.** Amounts are integer hundredths; `fmt` and `parse_cents` in `app/money.py` do the display and reading. Some templates write `$` themselves.
 
 ## Where things are
@@ -45,6 +45,7 @@ Go in this order. Most households need settings, not code.
 | Tables, and what's stored versus calculated | `app/db.py`, top comment |
 | The budget's rules: envelopes, funds, rollovers, Amount Left | `app/budget.py`, top comment |
 | Imports and duplicate matching | `app/importer.py`, `app/ledger.py` |
+| Pending lists | `app/pending.py` (built in), `app/pastelayout.py` (taught) |
 | Every change to data | `app/store.py` |
 | Explanations behind the (i) buttons | `app/glossary.py` |
 | The sample budget | `demo/build.py`, `app/demomode.py` |

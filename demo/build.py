@@ -254,11 +254,22 @@ def story():
     listed = list(reversed([paid_in] + pending))
     paste = "\n".join(f"{t}\n{status}\n{d:%b} {d.day}\n{'+' if c > 0 else ''}${abs(c) / 100:,.2f}\n${b / 100:,.2f}"
                       for d, t, c, status, b in listed) + "\n"
+    # The same four charges the way another bank might show them, for trying
+    # the "teach it your bank's list" form: dates as headings, a category under
+    # each store, purchases with a minus sign and no running balance.
+    other = []
+    for heading, group in (("Pending transactions", list(reversed(pending))), ("Posted transactions", [paid_in])):
+        other.append(heading)
+        for d, t, c, _status, _b in group:
+            kind = {"BRIGHT HARDWARE": "Home improvement", "THE COPPER KETTLE": "Restaurants",
+                    "GREENLEAF MARKET #12": "Groceries"}.get(t, "Income")
+            other += [f"{d:%A}, {d:%B} {d.day}", t, kind, f"{'-' if c < 0 else ''}${abs(c) / 100:,.2f}"]
     overlap = [r for r in checking if r[0] >= jan(4)]
     return {
         "1-checking-jan-12.qfx": qfx(overlap + first, after_first, jan(4), jan(12)),
         "2-card-jan-12.qfx": qfx(card_first, 0, jan(8), jan(12), card=True),
         "3-pending-list-jan-16.txt": paste,
+        "other-bank-list-jan-16.txt": "\n".join(other) + "\n",
         "4-checking-jan-25.qfx": qfx(first[-3:] + second, after_first + sum(c for _d, _t, c in second), jan(11), jan(25)),
         "5-card-jan-25.qfx": qfx(card_first[-1:] + card_second, 0, jan(11), jan(25), card=True),
     }

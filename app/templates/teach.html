@@ -1,0 +1,63 @@
+{#
+  teach.html: show Balance how a bank's pending list is laid out
+  (entry.teach_page). Label the parts of one charge, look at how the whole
+  list reads, then import. The list itself travels in the hidden textarea.
+#}
+{% extends "base.html" %}
+{% block title %}Your bank's list · Balance{% endblock %}
+{% block content %}
+<h1>Your bank's list</h1>
+{% if new %}<p>Balance hasn't seen a list laid out like this one. Show it what the parts are, once, and it'll know next time. Nothing is imported yet.</p>
+{% else %}<p>Show Balance what the parts are. Nothing is imported until you say the list looks right.</p>{% endif %}
+
+<form method="post" action="{{ url_for('entry.teach') }}" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="shown" value="{{ shown }}">
+  <textarea name="paste" hidden aria-hidden="true">
+{{ text }}</textarea>
+
+  <section class="panel stack">
+    <h2>1. The parts of one charge</h2>
+    <p class="muted small">{% if guessed and shown %}This is Balance's guess. Fix anything that's wrong.{% endif %}
+      Label the pieces of just one charge, and leave the pieces around it on “Not in this charge”.</p>
+    <div class="teach">
+      {% for piece, n, role in rows %}
+      <label for="part-{{ n }}" class="{{ 'on' if role }}"><span>{{ piece.text or '(empty)' }}</span>
+        <select id="part-{{ n }}" name="part-{{ n }}">
+          <option value="">Not in this charge</option>
+          {% for key, name in roles %}<option value="{{ key }}"{{ ' selected' if key == role }}>{{ name }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+    </div>
+    <fieldset class="teach-signs">
+      <legend>How does your bank show a purchase?</legend>
+      <label class="check"><input type="radio" name="signs" value="plain"{{ ' checked' if signs == 'plain' }}> A plain amount, like $12.34</label>
+      <label class="check"><input type="radio" name="signs" value="minus"{{ ' checked' if signs == 'minus' }}> With a minus sign or parentheses, like -$12.34</label>
+    </fieldset>
+    <button type="submit" name="do" value="look" class="small-btn">Show me how it reads now</button>
+  </section>
+
+  {% if reading %}
+  <section class="panel stack">
+    <h2>2. Does this look right?</h2>
+    {% if reading.items %}
+    <p class="muted small">{{ reading.items | length }} charge{{ 's' if reading.items | length != 1 }}, newest first.
+      Check the stores, the dates, and which ones are money in.
+      {% if reading.balance_cents is not none %}Balance now: <b>{{ reading.balance_cents | money }}</b>.{% endif %}</p>
+    <div class="oc-table"><table class="teach-list">
+      <thead><tr><th>Date</th><th>Store</th><th>Amount</th></tr></thead>
+      <tbody>{% for i in reading.items | reverse %}
+        <tr><td>{{ i.date.strftime('%b') }} {{ i.date.day }}</td><td>{{ i.description }}<br><span class="muted">{{ i.status }}</span></td>
+          <td class="num">{{ i.cents | abs | money }}<br><span class="{{ 'money-in' if i.cents > 0 else 'muted' }}">{{ 'money in' if i.cents > 0 else 'spent' }}</span></td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="flash error">No charges can be read this way. Change the labels and look again.</p>{% endif %}
+    {% if reading.money_missed %}<p class="flash error small">{{ reading.money_missed }} amount{{ 's' if reading.money_missed != 1 }} in your list
+      {{ 'aren’t' if reading.money_missed != 1 else 'isn’t' }} in any charge above, so something may be missing.</p>{% endif %}
+    {% if reading.left_over %}<details class="small"><summary>{{ reading.left_over | length }} piece{{ 's' if reading.left_over | length != 1 }} not used</summary>
+      <p class="muted">{{ reading.left_over[:30] | join(' · ') }}{{ ' …' if reading.left_over | length > 30 }}</p></details>{% endif %}
+    {% if reading.items %}<button type="submit" name="do" value="save" class="primary">Looks right: remember it and import</button>{% endif %}
+  </section>
+  {% endif %}
+  <a class="small" href="{{ url_for('entry.upload') }}">Cancel</a>
+</form>
+{% endblock %}

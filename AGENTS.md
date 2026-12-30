@@ -19,7 +19,35 @@ Go in this order. Most households need settings, not code.
    - `[card] payment_in_checking` and `payment_on_card` must match their banks' wording, or card spending counts twice. Ask them for the wording of one card payment from each statement. Each further card is an `[[another_card]]` block, and can be added at any time.
 4. **Lines, plans, rules** are data, not code. They're edited in the app, or through the API (`app/api.py`) or MCP server (`mcp/server.py`).
 5. **First import:** preview with `manage.py import-bank FILE --dry-run`, then the real one. Set `BALANCE_DB` to their database when running `manage.py` by hand, and use `.venv`'s Python. Bank Check should match; if it doesn't, the starting balance or date is the first suspect.
-6. **Code changes** only for what settings can't do. The common ones are below.
+6. **Old history**, if they want it: see the next section.
+7. **Code changes** only for what settings can't do. The common ones are below.
+
+## Importing old history
+
+It gives Trends something to show and Outlook a last year to compare with. Old periods have no plans unless someone adds them. It can wait until they're comfortable with the app.
+
+**Ask before you start.** Sorting it with your help sends store names, dates and amounts to the company that runs you. If they'd rather not, they can do all of it on the Upload and Review pages.
+
+How far back they can go depends on the bank. Several smaller files are fine, in any order; overlaps are skipped. Get the same stretch for each credit card, or its payments stay in checking as spending. Don't open the bank files yourself: `manage.py` reads them.
+
+Run these in `app/`, with `../.venv/bin/python`:
+
+```bash
+python backup.py
+python manage.py import-bank FILE.qfx --dry-run
+python manage.py import-bank FILE.qfx
+python manage.py uncategorized
+python manage.py apply-categories plan.json --dry-run
+python manage.py apply-categories plan.json
+```
+
+1. Back up, then dry-run and import each file. With several cards, add `--account "Card name"`. Card payments show as unpaired until the card's own file is in.
+2. `uncategorized` lists what's left, grouped by store, with the key for each group.
+3. Propose a category for each group. Use their existing lines where one fits. Ask about the unclear ones, and about stores that sell everything; don't guess.
+4. Write the answers to `plan.json`, somewhere outside this folder. The format is at the top of `app/bulk.py`. `"rule": true` files that store the same way from now on, so leave it off where the answer varies.
+5. Dry-run it, show them the result, then apply it. Only uncategorized charges are touched by groups. Delete `plan.json` afterwards.
+
+**Moving the start back is optional.** Balance counts from the starting balance given at setup, and the current numbers are right without changing it. To carry Amount Left through the old periods as well, run `manage.py set-start DATE BALANCE`, with a date in the first period that's completely covered and the checking balance going into it. The card's history has to reach back as far. Bank Check should match before and after; if it only fails after, the balance or the date is wrong.
 
 ## Their financial data
 

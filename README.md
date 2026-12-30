@@ -43,6 +43,26 @@ To do it by hand, run `python3 start.py mine`. It asks when you get paid, what w
 
 If you use a credit card, its payment from checking has to be recognized or that money counts twice. [`app/family.toml`](app/family.toml) has the wording it looks for, plus every other setting. Put your changes in your own copy at `~/.local/share/balance-budget/family.toml`. More cards go there too, and the file shows how.
 
+### Bringing in old history
+
+You don't need any history to start, but it's nice to have: **Trends** gets something to show, and **Outlook** can compare with last year. You can do it any time.
+
+1. Download as far back as your bank allows. That's different at every bank. Several smaller files are fine, and overlaps get skipped.
+2. Get the same stretch for your credit cards, so the payments pair up with the purchases.
+3. Bring them all in on **Upload**, in any order.
+4. Sort them in **Review**. Tick "remember" and one answer takes care of that store for good, so two years goes faster than it sounds.
+
+Old pay periods won't have plans, because you didn't make any. Your current numbers don't change either, because Balance still starts counting from the balance you gave it on day one. If you want Amount Left to run through the old periods too, move that starting point back. Give it a date in the first pay period you have all of, and what was in checking going into it:
+
+```bash
+cd app
+../.venv/bin/python manage.py set-start 2025-01-10 1200.00
+```
+
+On Windows that's `..\.venv\Scripts\python manage.py` and the rest is the same.
+
+An AI tool can do most of the sorting for you, and [`AGENTS.md`](AGENTS.md) tells it how. That sends your store names, dates and amounts to the company that runs it. If you'd rather not, Review does the same job without it.
+
 ## The words it uses
 
 - **Amount Left** is what checking will have when the pay period ends, once every plan is paid. It's lower than your bank balance on purpose.

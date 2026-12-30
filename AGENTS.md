@@ -8,15 +8,15 @@ Go in this order. Most households need settings, not code.
 
 1. **Show it first.** Offer `python3 start.py demo` (a made-up family; `demo/README.md` is the walkthrough) if they haven't seen it.
 2. **Ask, a few at a time:**
-   - How often are they paid, and what was the most recent payday? Is there a second paycheck?
-   - One checking account and one credit card, or more?
+   - How often are they paid (weekly, every two weeks, twice a month, monthly), and when? If it's on set days, what happens on a weekend? Is there a second paycheck?
+   - One checking account, and which credit cards?
    - Can their bank download QFX, OFX or "Quicken / Web Connect" files? CSV works but matches less reliably.
    - Which budget lines do they want? Which bills recur, on what day?
    - One computer, or phones as well?
 3. **Settings.** Everything household-specific is in `app/family.toml`, with comments. Don't edit that file: theirs is `~/.local/share/balance-budget/family.toml` and needs only what differs. `python3 start.py mine` creates it and asks for a name, password, payday and balance. **Let the person answer those prompts themselves, in their own terminal; never ask for their password.**
-   - Set `[pay]` before any data goes in. Transactions and plans are stored by period number, counted from that date.
+   - Set `[pay]` before any data goes in. Transactions and plans are stored by period number, so the schedule can't change later. Two people paid on different schedules: use the one that pays for most of the budget.
    - `[income]` and `[budget] sections` also only seed a new database. Set them before the first run, or use the Budget lines page afterwards.
-   - `[card] payment_in_checking` and `payment_on_card` must match their banks' wording, or card spending counts twice. Ask them for the wording of one card payment from each statement.
+   - `[card] payment_in_checking` and `payment_on_card` must match their banks' wording, or card spending counts twice. Ask them for the wording of one card payment from each statement. Each further card is an `[[another_card]]` block, and can be added at any time.
 4. **Lines, plans, rules** are data, not code. They're edited in the app, or through the API (`app/api.py`) or MCP server (`mcp/server.py`).
 5. **First import:** preview with `manage.py import-bank FILE --dry-run`, then the real one. Set `BALANCE_DB` to their database when running `manage.py` by hand, and use `.venv`'s Python. Bank Check should match; if it doesn't, the starting balance or date is the first suspect.
 6. **Code changes** only for what settings can't do. The common ones are below.
@@ -31,8 +31,7 @@ Go in this order. Most households need settings, not code.
 
 ## Changes that need code
 
-- **Paid twice a month, or monthly.** `app/periods.py` assumes every period is the same length. Keep its three jobs (`period_at`, `period_for`, `Period`) and work the dates out differently. Then find every use of `PERIOD_DAYS`: the pace figures in `budget.py` need the period's own length, and `LIKE_LAST_YEAR` in `outlook.py` becomes 24 or 12. Do this before there's data.
-- **A second card or account.** A QFX file only tells Balance "checking" or "credit card" (`app/ofx.py`), and account numbers are never kept. Add accounts to `config.ACCOUNTS`, add a choice on the Upload page, and handle each card in `importer.pair_card_payments` and `import_bank_file` (`by_kind` assumes one account of each kind).
+- **A second checking or savings account.** Cards are settings (`[[another_card]]`), but there's one checking account. Amount Left, the carry-forward and Bank Check are all about that one (`budget.py`, `bankcheck.py`), and so is the pending list. Decide with them what a second account should mean before writing anything.
 - **A pending list the teaching form can't handle.** `app/pending.py` reads one built-in layout; for any other, the Upload page has the person label one charge and `app/pastelayout.py` finds the rest. Let them try that first: it needs no code, and you never see their data. If it still fails, get a sample with the names and amounts changed and add it to `tests/test_pastelayout.py`.
 - **Another currency.** Amounts are integer hundredths; `fmt` and `parse_cents` in `app/money.py` do the display and reading. Some templates write `$` themselves.
 

@@ -41,7 +41,7 @@ To do it by hand, run `python3 start.py mine`. It asks when you get paid, what w
 5. Want to see charges before they post? Copy the pending list off your bank's website and paste it in on **Upload**. The first time, Balance may ask what each part is.
 6. Bought groceries and a lamp on one receipt? Open the charge and **Split** it between categories.
 
-If you use a credit card, its payment from checking has to be recognized or that money counts twice. [`app/family.toml`](app/family.toml) has the wording it looks for, plus every other setting. Put your changes in your own copy at `~/.local/share/balance-budget/family.toml`.
+If you use a credit card, its payment from checking has to be recognized or that money counts twice. [`app/family.toml`](app/family.toml) has the wording it looks for, plus every other setting. Put your changes in your own copy at `~/.local/share/balance-budget/family.toml`. More cards go there too, and the file shows how.
 
 ## The words it uses
 
@@ -67,14 +67,14 @@ There's a small (i) next to most things in the app that explains the rest.
 
 ## Known issues that I may or may not fix
 
-1. Pay periods are a fixed number of days.
-    - Weekly and every two weeks work. Twice a month and monthly don't, without some code changes.
-2. It knows about one checking account and one credit card.
-    - That's what we have. A second card's file would land in with the first one's.
+1. You can't change the pay schedule once there's data in it.
+    - Weekly, every two weeks, twice a month and monthly all work, but pick the right one at the start. It knows about weekends, not bank holidays.
+2. It knows about one checking account, and as many credit cards as you like.
+    - With more than one card, you say which one each file came from. Savings and second checking accounts aren't tracked.
 3. The pending list paste depends on how your bank's website copies out.
     - If Balance doesn't recognize yours, it asks you what the parts of one charge are, shows you how the whole list reads, and remembers. If your bank's page copies out as a jumble that won't work, and QFX files are the part to rely on.
 4. It's dollars and US dates only.
-5. I run it on a Mac and a Linux server. The Windows launcher is there, but I haven't tried it.
+5. I run it on a Mac and a Linux server. GitHub runs the tests on Windows and starts the sample budget there, but I haven't used it on a real Windows computer.
 
 ## License
 

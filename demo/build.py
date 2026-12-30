@@ -92,6 +92,7 @@ RULES = [
     ("transfer to sav", ("SAVE + INVEST", "Emergency Fund"), "To savings"),
     ("greenleaf market", ("FOOD", "Grocery"), "Greenleaf Market"),
     ("pennywise foods", ("FOOD", "Grocery"), "Pennywise Foods"),
+    ("meadowlark superstore", ("FOOD", "Grocery"), "Meadowlark Superstore"),
     ("copper kettle", ("FOOD", "Restaurants"), "The Copper Kettle"),
     ("luigis brick oven", ("FOOD", "Restaurants"), "Luigi's Brick Oven"),
     ("taco wagon", ("FOOD", "Restaurants"), "Taco Wagon"),
@@ -217,7 +218,8 @@ def story():
         (jan(8), "HARBOR POINT MFG PAYROLL", PAYCHECK), (jan(8), "BLUEJAY FIBER INTERNET", -6500),
         (jan(8), "GREENLEAF MARKET #12", -9634), (jan(9), "ONLINE TRANSFER TO SAV", -10000),
         (jan(9), "SQ *MAPLE LANE POTTERY", -4200), (jan(10), "GRACE STREET FOOD BANK", -10000),
-        (jan(10), "TST* LUIGIS BRICK OVEN", -3850), (jan(11), "FIRST SAMPLE BANK AUTO LOAN", -26900),
+        # Groceries, a lamp and a pair of kid's boots on one receipt: the one to split.
+        (jan(10), "MEADOWLARK SUPERSTORE 31", -8640), (jan(10), "TST* LUIGIS BRICK OVEN", -3850), (jan(11), "FIRST SAMPLE BANK AUTO LOAN", -26900),
         (jan(11), "REWARDS CARD AUTOPAY", -payment), (jan(11), "QUIKSTOP FUEL 208", -3918),
         (jan(12), "CITY OF FAIRMONT WATER", -4655), (jan(12), "NORTHSIDE SKATE CLUB", -3600),
     ]

@@ -27,11 +27,23 @@ Now upload `2-card-jan-12.qfx`, the credit card. The card payment in both files 
 
 Open **Review**. Put *Maple Lane Pottery* and *Trailhead Outfitters* wherever you like. For *Northside Skate Club*, pick Activities (under CHILDREN) and tick "Remember", because it comes back later.
 
-### 4. Skip ahead to January 16
+### 4. Split a purchase
+
+Open **Transactions** and click *Meadowlark Superstore*, $86.40. Balance filed it all under Grocery, but that receipt had groceries, a lamp and a pair of kids' boots on it. Open **Split between categories** and fill in:
+
+| Category | Amount |
+|---|---|
+| Grocery | 41.15 |
+| Household Goods | 18.00 |
+| Clothing | *(leave it blank)* |
+
+Press **Split**. The blank one gets the rest, $27.25, so nobody has to do the math. The page now lists the pieces, and each counts in its own category. **Undo split** puts it back together, and **Change the split** fixes a mistake.
+
+### 5. Skip ahead to January 16
 
 Press the button in the top bar. Then open `3-pending-list-jan-16.txt`, copy all of it, and paste it into the **Pending list** box on Upload. This is what you'd copy off the bank's website to see charges that haven't posted yet.
 
-### 5. Skip ahead to January 25
+### 6. Skip ahead to January 25
 
 The pay period ended on the 21st, so a new one is on screen. Upload `4-checking-jan-25.qfx`:
 
@@ -41,11 +53,11 @@ The pay period ended on the 21st, so a new one is on screen. Upload `4-checking-
 
 Upload `5-card-jan-25.qfx` to finish the card.
 
-### 6. See where the leftovers went
+### 7. See where the leftovers went
 
 Go back one period with the arrow. Gas and Restaurants show what was **left over**: it went into the Car Repairs and Vacation funds when the period ended. **More**, **Funds** has the totals, and you can move money between them.
 
-### 7. The long view
+### 8. The long view
 
 - **Trends**: where the money goes by month, and which lines keep running over.
 - **Outlook**: Amount Left through the end of the year, with two what-ifs already filled in (a minivan payment and a bathroom loan). Change the numbers and press Show.

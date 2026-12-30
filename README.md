@@ -38,6 +38,7 @@ To do it by hand, run `python3 start.py mine`. It asks when you get paid, what w
 2. Give each one a plan for this pay period (**More**, then **Plans**).
 3. Download a QFX file from your bank and bring it in (**More**, then **Upload**). It might be called Quicken or Web Connect on the bank's site.
 4. Sort whatever it didn't recognize in **Review**. Tick "remember" and it'll know next time.
+5. Bought groceries and a lamp on one receipt? Open the charge and **Split** it between categories.
 
 If you use a credit card, its payment from checking has to be recognized or that money counts twice. [`app/family.toml`](app/family.toml) has the wording it looks for, plus every other setting. Put your changes in your own copy at `~/.local/share/balance-budget/family.toml`.
 

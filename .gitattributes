@@ -1,0 +1,5 @@
+# The same line endings on every computer, so the sample files match what demo/build.py makes.
+* text=auto eol=lf
+*.bat eol=crlf
+*.jpg binary
+*.png binary

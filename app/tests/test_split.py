@@ -14,7 +14,7 @@ import db
 import importer
 import periods
 import store
-from conftest import USER
+from conftest import USER, form_token
 from ledger import Incoming
 from test_api import api, get, post  # noqa: F401  (api fixture)
 
@@ -132,3 +132,87 @@ def test_api_split_and_undo(api):
     assert bad.status_code == 400 and "add up" in bad.get_json()["errors"][0]
     back = post(api, f"/api/transactions/{t}/unsplit", {})
     assert back["kind"] == "spend" and back["pieces"] == []
+
+
+# ── the Split form on a transaction's page ───────────────────────────────────
+
+def _form(client, tid, *rows, action="split", **extra):
+    """Post the Split form: rows are (category id, amount text)."""
+    return client.post(f"/transaction/{tid}/{action}", data={
+        "csrf_token": form_token(client, "/add"), "part_category": [str(r[0]) for r in rows],
+        "part_amount": [r[1] for r in rows], **extra})
+
+
+def _pieces(tid):
+    return [(r["subcategory_id"], r["cents"]) for r in db.connect().execute(
+        "SELECT subcategory_id, cents FROM transactions WHERE parent_id = ? ORDER BY id", (tid,))]
+
+
+@pytest.fixture
+def mixed(client):
+    """A $60.00 grocery-store charge, and a second budget line to put some of it in."""
+    c = db.connect()
+    house = store.add_subcategory(c, "HOUSING", "Household Goods", "envelope", USER)
+    tid = _charge(c, db.account_id(c, config.ACCOUNT_CHECKING), -6000, client.ids["grocery"])
+    c.commit()
+    return tid, client.ids["grocery"], house
+
+
+def test_form_splits_and_the_blank_amount_gets_the_rest(client, mixed):
+    tid, grocery, house = mixed
+    assert "Split between categories" in client.get(f"/transaction/{tid}").get_data(as_text=True)
+    r = _form(client, tid, (grocery, "$45.25"), (house, ""), ("", ""), ("", ""), next="/transactions?q=wal")
+    assert r.status_code == 302 and r.headers["Location"].startswith(f"/transaction/{tid}?next=")
+    assert _pieces(tid) == [(grocery, -4525), (house, -1475)]
+    page = client.get(f"/transaction/{tid}").get_data(as_text=True)
+    assert "Undo split" in page and "Change the split" in page and 'value="45.25"' in page
+    assert 'id="category"' not in page                       # its pieces have the categories now
+    piece = db.connect().execute("SELECT id FROM transactions WHERE parent_id = ?", (tid,)).fetchone()[0]
+    assert "Split between categories" not in client.get(f"/transaction/{piece}").get_data(as_text=True)
+
+
+def test_form_mistakes_keep_what_was_typed_and_save_nothing(client, mixed):
+    tid, grocery, house = mixed
+    for rows, says in (([(grocery, "45.00"), (house, "10.00")], "$5.00 short"),
+                       ([(grocery, "45.00")], "at least two"),
+                       ([(grocery, "60.00"), (house, "")], "nothing is left"),
+                       ([(grocery, ""), (house, "")], "Only one"),
+                       ([(grocery, "lots"), (house, "")], "an amount"),
+                       ([(grocery, "-5"), (house, "65")], "more than"),
+                       ([("", "5.00"), (house, "")], "Choose a category")):
+        r = _form(client, tid, *rows)
+        page = r.get_data(as_text=True)
+        assert r.status_code == 400 and says in page and '<details class="panel" id="split" open' in page, says
+        assert _pieces(tid) == []
+    assert 'value="5.00"' in page
+
+
+def test_form_changes_a_split_and_a_bad_change_keeps_the_old_one(client, mixed):
+    tid, grocery, house = mixed
+    _form(client, tid, (grocery, "45.00"), (house, "15.00"))
+    assert _form(client, tid, (grocery, "1.00"), (house, "1.00")).status_code == 400
+    assert _pieces(tid) == [(grocery, -4500), (house, -1500)]
+    assert _form(client, tid, (grocery, "20.00"), (house, "")).status_code == 302
+    assert _pieces(tid) == [(grocery, -2000), (house, -4000)]
+
+
+def test_form_undo_puts_the_charge_back(client, mixed):
+    tid, grocery, house = mixed
+    c = db.connect()
+    store.set_note(c, tid, "for the party | receipt in the drawer", USER)
+    c.commit()
+    _form(client, tid, (grocery, "45.00"), (house, ""))
+    assert _form(client, tid, action="unsplit").status_code == 302
+    row = db.connect().execute("SELECT kind, subcategory_id FROM transactions WHERE id = ?", (tid,)).fetchone()
+    assert tuple(row) == ("spend", grocery) and _pieces(tid) == []
+    note = db.connect().execute("SELECT note FROM transactions WHERE id = ?", (tid,)).fetchone()[0]
+    assert note == "for the party | receipt in the drawer"     # the person's note, without the list of old pieces
+
+
+def test_a_split_charge_can_still_be_renamed_and_noted(client, mixed):
+    tid, grocery, house = mixed
+    _form(client, tid, (grocery, "45.00"), (house, ""))
+    client.post(f"/transaction/{tid}", data={"csrf_token": form_token(client, "/add"), "merchant": "Big store",
+                                              "note": "party supplies"})
+    row = db.connect().execute("SELECT merchant, note, kind FROM transactions WHERE id = ?", (tid,)).fetchone()
+    assert tuple(row) == ("Big store", "party supplies", "ignore") and len(_pieces(tid)) == 2

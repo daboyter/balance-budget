@@ -12,6 +12,7 @@ Pages
   /period/<index>            any pay period (periods.py numbers them)
   /transactions              one period's transactions, or a search (?q=) across all
   /transaction/<id>          one transaction: category, name, date, note
+  /transaction/<id>/split, /transaction/<id>/unsplit   (form posts) one charge across budget lines, and undo
   /recurring                 every recurring line (bills): due day, usual amount, last paid
   /review                    what needs a person: uncategorized merchants,
                              possible duplicates, pending charges that never posted
@@ -34,9 +35,11 @@ import periods
 import store
 from auth import is_local_path
 from merchants import normalize, suggest_pattern
+from money import fmt, parse_cents
 
 bp = Blueprint("pages", __name__)
 
+SPLIT_ROWS = 4                                  # rows on the Split form (more when a split already has more)
 TRANSFER, IGNORE = "transfer", "ignore"         # the two category choices that aren't subcategories
 
 
@@ -226,14 +229,110 @@ def transaction(txn_id):
         c.commit()
         flash("Saved.")
         return redirect(back(url_for("pages.transactions", period=t["period_index"])))
+    return transaction_page(c, t)
+
+
+def transaction_page(c, t, split_rows=None):
+    """
+    One transaction's page. `split_rows` is what someone just typed into the
+    Split form, [(category id, amount text)], when it couldn't be saved: the
+    page comes back with it filled in and the form open.
+    """
+    txn_id = t["id"]
     dup = c.execute(TXN_SELECT + "WHERE t.id = ?", (t["possible_duplicate_of"],)).fetchone() \
         if t["possible_duplicate_of"] else None
     pieces = c.execute(TXN_SELECT + "WHERE t.parent_id = ? ORDER BY t.date, t.id", (txn_id,)).fetchall()
     parent = c.execute(TXN_SELECT + "WHERE t.id = ?", (t["parent_id"],)).fetchone() if t["parent_id"] else None
+    is_split = bool(pieces) and all(r["source"] == config.SOURCE_SPLIT for r in pieces)
+    # Offered on a counted transaction that's whole, or already split (to change it).
+    can_split = is_split or (t["kind"] == config.KIND_SPEND and not pieces and not parent and not dup)
+    retry = split_rows is not None
+    if not retry:
+        split_rows = [(str(r["subcategory_id"]), fmt(abs(r["cents"])).lstrip("$")) for r in pieces] if is_split \
+            else [(str(t["subcategory_id"] or ""), "")]
+    split_rows = split_rows + [("", "")] * (SPLIT_ROWS - len(split_rows))
     return render_template("transaction.html", t=t, dup=dup, pieces=pieces, parent=parent,
+                           is_split=is_split, can_split=can_split, split_rows=split_rows, split_open=retry,
                            choices=category_choices(c, t["subcategory_id"]),
                            suggested=suggest_pattern(t["bank_description"] or t["merchant"]),
                            next=request.args.get("next", ""))
+
+
+def split_parts(rows, total):
+    """
+    The Split form's rows, [(category id, amount text)], as the (id, cents)
+    pieces store.split_transaction wants. Empty rows are skipped. One amount
+    may be left blank: that piece gets whatever the others don't use, so
+    nobody has to do the subtraction (or work out the sales tax).
+    """
+    parts, blank = [], None
+    for category, amount in rows:
+        if not category and not amount:
+            continue
+        if not category.isdigit():
+            raise ValueError("Choose a category for each amount.")
+        if not amount:
+            if blank is not None:
+                raise ValueError("Only one amount can be left blank.")
+            blank = len(parts)
+            parts.append((int(category), 0))
+            continue
+        try:
+            cents = parse_cents(amount)
+        except ValueError:
+            raise ValueError(f"“{amount}” isn't an amount.") from None
+        if cents <= 0:
+            raise ValueError("Each amount must be more than $0.00.")
+        parts.append((int(category), cents))
+    if len(parts) < 2:
+        raise ValueError("Choose at least two categories to split between.")
+    if blank is not None:
+        rest = total - sum(cents for _, cents in parts)
+        if rest <= 0:
+            raise ValueError(f"The amounts already use up the whole {fmt(total)}, so nothing is left for the blank one.")
+        parts[blank] = (parts[blank][0], rest)
+    return parts
+
+
+@bp.route("/transaction/<int:txn_id>/split", methods=["POST"])
+def split(txn_id):
+    """Split one charge between budget lines, or replace its split with a new one."""
+    c = conn()
+    t = c.execute(TXN_SELECT + "WHERE t.id = ?", (txn_id,)).fetchone()
+    if t is None:
+        abort(404)
+    rows = [(a.strip(), b.strip()) for a, b in
+            zip(request.form.getlist("part_category"), request.form.getlist("part_amount"))]
+    try:
+        store.split_transaction(c, txn_id, split_parts(rows, abs(t["cents"])), who())
+    except (ValueError, store.StoreError) as e:
+        c.rollback()                        # changing a split removes the old one first; put it back
+        message = str(e)
+        flash(message[:1].upper() + message[1:], "error")
+        return transaction_page(c, t, split_rows=rows), 400
+    c.commit()
+    flash("Split. The pieces count now, instead of the whole charge.")
+    return _to_transaction(txn_id)
+
+
+@bp.route("/transaction/<int:txn_id>/unsplit", methods=["POST"])
+def unsplit(txn_id):
+    """Undo a split, or a charge spread over payments: it counts as one purchase again."""
+    c = conn()
+    try:
+        store.undo_split(c, txn_id, who())
+    except store.StoreError as e:
+        c.rollback()
+        flash(str(e), "error")
+        return _to_transaction(txn_id)
+    c.commit()
+    flash("Undone. It counts as one purchase again, in the biggest piece's category.")
+    return _to_transaction(txn_id)
+
+
+def _to_transaction(txn_id):
+    """Back to the transaction's own page, which keeps where its Back link leads."""
+    return redirect(url_for("pages.transaction", txn_id=txn_id, next=back("") or None))
 
 
 def _category(value):

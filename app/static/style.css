@@ -291,6 +291,11 @@ button.primary.small-btn { border: 0; }
 .facts div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
+.split-form { margin-top: 12px; }
+.split-form p { margin: 0; }
+.split-row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: 8px; }
+.split-row select, .split-row input { min-width: 0; width: 100%; }
+.split-row input { text-align: right; }
 label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 label.check input { width: auto; }
 

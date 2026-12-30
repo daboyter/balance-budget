@@ -100,7 +100,7 @@ c = db.connect()
 files = {p.name[0]: p for p in pathlib.Path(FILES).iterdir()}
 bank = lambda n: importer.import_bank_file(c, files[n].read_text(), files[n].name, 'demo')
 r = bank('1')
-assert len(r.upgraded) == 1 and r.uncategorized == 2 and r.bank_check.diff_cents == 0
+assert len(r.upgraded) == 1 and r.uncategorized == 2 and r.duplicates == 4 and r.bank_check.diff_cents == 0
 r = bank('2')
 assert r.card_payments['unpaired_checking'] == 0 and r.uncategorized == 1
 pathlib.Path(TODAY).write_text('2027-01-16')

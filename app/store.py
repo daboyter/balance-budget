@@ -632,7 +632,9 @@ def undo_split(conn, txn_id, username, subcategory_id=None):
         conn.execute("DELETE FROM transactions WHERE id = ?", (k["id"],))
     conn.execute("UPDATE transactions SET kind = ?, subcategory_id = ?, updated_at = ? WHERE id = ?",
                  (config.KIND_SPEND, sub_id, db.now(), txn_id))
-    set_note(conn, txn_id, f"{(row['note'] or '').split(' | ')[0]} | split undone".strip(" |"), username)
+    # Drop the part _park_parent wrote (it lists pieces that are gone now); keep whatever a person wrote.
+    kept = [n for n in (row["note"] or "").split(" | ") if not n.startswith(("Split into #", "Paid over time: "))]
+    set_note(conn, txn_id, " | ".join(kept), username)
     db.audit(conn, username, "split-undone", f"#{txn_id}, {len(kids)} pieces removed")
 
 

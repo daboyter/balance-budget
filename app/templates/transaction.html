@@ -2,6 +2,8 @@
   transaction.html: one transaction. Change its category (or mark it a
   transfer or ignored), its name, date or note. "Remember" saves a
   Merchant Map rule so the next import sorts this merchant by itself.
+  Under it, Split divides one charge between budget lines (a store that sells
+  groceries and light bulbs); Undo puts it back together.
 #}
 {% extends "base.html" %}
 {% block title %}{{ t.merchant }} · Balance{% endblock %}
@@ -26,6 +28,11 @@
     <li><a href="{{ url_for('pages.transaction', txn_id=r.id) }}">{{ r.date }} · {{ r.cents | money }} · {{ r.section | title }}/{{ r.sub_name }}{% if r.status == 'manual' %} (waiting for the bank){% endif %}</a></li>
     {% endfor %}
   </ul>
+  <form method="post" action="{{ url_for('pages.unsplit', txn_id=t.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="small-btn">Undo {{ 'split' if is_split else 'payments' }}</button>
+  </form>
   {% endif %}
   {% if parent %}
   <p class="muted">Part of <a href="{{ url_for('pages.transaction', txn_id=parent.id) }}">{{ parent.merchant }} {{ parent.cents | money }}</a>.</p>
@@ -36,9 +43,12 @@
   {% endif %}
 </section>
 
-<form method="post" class="panel stack">
+<div class="stack">
+<form method="post" action="{{ url_for('pages.transaction', txn_id=t.id, next=next or None) }}" class="panel stack">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="next" value="{{ next }}">
+  {# A split charge's pieces have the categories and dates that count, so only its name and note are offered. #}
+  {% if not pieces %}
   <label for="category">Category
     <select id="category" name="category">
       {% if t.kind == 'spend' and not t.subcategory_id %}<option value="" selected>Uncategorized: choose…</option>{% endif %}
@@ -53,21 +63,54 @@
       </optgroup>
     </select>
   </label>
+  {% endif %}
   <label for="merchant">Name
     <input id="merchant" name="merchant" value="{{ t.merchant }}">
   </label>
+  {% if not pieces %}
   <label for="date">Date
     <input id="date" name="date" type="date" value="{{ t.date }}">
   </label>
+  {% endif %}
   <label for="note">Note
     <input id="note" name="note" value="{{ t.note or '' }}">
   </label>
+  {% if not pieces %}
   <label class="check" for="remember">
     <input id="remember" name="remember" type="checkbox" value="1">
     <span>Remember: put future “<span class="mono">{{ suggested }}</span>” charges here too</span>
   </label>
   <input type="hidden" name="pattern" value="{{ suggested }}">
+  {% endif %}
   <button type="submit" class="primary">Save</button>
 </form>
+
+{% if can_split %}
+<details class="panel" id="split" {{ 'open' if split_open }}>
+  <summary><h2>{{ 'Change the split' if is_split else 'Split between categories' }}</h2></summary>
+  <form method="post" action="{{ url_for('pages.split', txn_id=t.id) }}" class="stack split-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <p class="muted small">Divide {{ t.cents | abs | money }} between categories. Leave one amount blank and it gets the rest.</p>
+    {% for category, amount in split_rows %}
+    <div class="split-row">
+      <label for="part-{{ loop.index }}" class="sr">Category {{ loop.index }}</label>
+      <select id="part-{{ loop.index }}" name="part_category">
+        <option value="">{{ 'Category…' if loop.index <= 2 else 'Another category…' }}</option>
+        {% for section, subs in choices %}
+        <optgroup label="{{ section | title }}">
+          {% for id, sub in subs %}<option value="{{ id }}" {{ 'selected' if category == id | string }}>{{ sub }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+      <label for="amount-{{ loop.index }}" class="sr">Amount {{ loop.index }}</label>
+      <input id="amount-{{ loop.index }}" name="part_amount" inputmode="decimal" autocomplete="off" placeholder="$" value="{{ amount }}">
+    </div>
+    {% endfor %}
+    <button type="submit" class="primary">{{ 'Save the new split' if is_split else 'Split' }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
 </div>
 {% endblock %}

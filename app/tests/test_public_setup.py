@@ -81,6 +81,26 @@ def test_stopping_the_first_run_halfway_leaves_no_sign_in(tmp_path):
     assert not (tmp_path / "family.toml").exists()             # so a mistyped payday is asked again
 
 
+def test_sorting_old_history_from_the_command_line(tmp_path):
+    """AGENTS.md's steps: list what's waiting, then apply a plan that uses the same keys."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BALANCE_")}
+    env.update(BALANCE_DB=str(tmp_path / "balance.db"))
+    manage = lambda *a: subprocess.run([sys.executable, "manage.py", *a], cwd=str(APP), env=env, capture_output=True, text=True)
+    (tmp_path / "old.csv").write_text("Date,Description,Amount\n01/05/2026,HYVEE 123,-20.00\n01/06/2026,HYVEE 456,-30.00\n"
+                                      "01/07/2026,SHELL OIL 55,-40.00\n")
+    r = manage("import-bank", str(tmp_path / "old.csv"), "--account", "Checking")
+    assert "added 3" in r.stdout, r.stderr + r.stdout
+    listed = manage("uncategorized").stdout
+    assert "2       -$50.00  HYVEE " in listed and "3 waiting for a category, 2 stores" in listed
+    (tmp_path / "plan.json").write_text('{"new_subcategories": [{"section": "FOOD", "name": "Grocery", "kind": "envelope"}],'
+                                        ' "groups": [{"key": "HYVEE", "category": "FOOD/Grocery", "rule": true}]}')
+    assert "Dry run" in manage("apply-categories", str(tmp_path / "plan.json"), "--dry-run").stdout
+    assert "3 waiting" in manage("uncategorized").stdout
+    r = manage("apply-categories", str(tmp_path / "plan.json"))
+    assert "transactions categorized: 2" in r.stdout and "rules saved: 1" in r.stdout, r.stderr + r.stdout
+    assert "1 waiting for a category, 1 store" in manage("uncategorized").stdout
+
+
 # ── the sample budget ────────────────────────────────────────────────────────
 
 def demo_env(tmp_path):

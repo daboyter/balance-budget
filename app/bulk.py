@@ -15,8 +15,8 @@ a year of history with you, say). The plan is a JSON file:
     }
 
   groups        every uncategorized transaction whose merchant groups under
-                `key` (the first two identifying words, as the Review page
-                groups them) gets `category`
+                `key` (the first two identifying words; `manage.py
+                uncategorized` lists them) gets `category`
   transactions  single transactions by id, whatever their category now
   category      "SECTION/Name", or "ignore" / "transfer"
   rule          also save a Merchant Map rule for the key, unless it would
@@ -36,6 +36,16 @@ from merchants import MerchantMap, Rule, normalize
 
 def group_key(merchant):
     return " ".join(normalize(merchant).split()[:2]) or merchant
+
+
+def uncategorized(conn):
+    """{key: [rows]} for everything still waiting for a category."""
+    groups = defaultdict(list)
+    for r in conn.execute("SELECT id, merchant, bank_description, cents, date, subcategory_id FROM transactions "
+                          "WHERE kind = 'spend' AND subcategory_id IS NULL AND possible_duplicate_of IS NULL "
+                          "ORDER BY date"):
+        groups[group_key(r["merchant"])].append(r)
+    return groups
 
 
 def _resolve(conn, category):
@@ -60,14 +70,11 @@ def apply_plan(conn, plan, username):
                                   due_note=s.get("due_note"), detail_group=s.get("detail_group"))
             report["budget lines added"] += 1
 
-    uncategorized = defaultdict(list)
-    for r in conn.execute("SELECT id, merchant, bank_description, cents, date, subcategory_id FROM transactions "
-                          "WHERE kind = 'spend' AND subcategory_id IS NULL AND possible_duplicate_of IS NULL"):
-        uncategorized[group_key(r["merchant"])].append(r)
+    waiting = uncategorized(conn)
 
     for g in plan.get("groups", []):
         kind, sid = _resolve(conn, g["category"])
-        rows = uncategorized.pop(g["key"], [])
+        rows = waiting.pop(g["key"], [])
         for r in rows:
             store.categorize(conn, r["id"], username, subcategory_id=sid, kind=kind)
         report["transactions categorized"] += len(rows)

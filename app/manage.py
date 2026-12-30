@@ -22,6 +22,7 @@ Budget data (--dry-run shows the result and saves nothing):
     manage.py retire "DEBT/Credit Card"              # keep its history, stop offering it
     manage.py add-adjustment 2026-01-09 "DEBT/Credit Card" 80.00 "why"
     manage.py make-fund "EVENTS + HOLIDAYS/Christmas" 2026-01-09 --opening 50.00
+    manage.py uncategorized                          # what's waiting for a category, grouped by store
     manage.py apply-categories plan.json [--dry-run] # reviewed categories in bulk (bulk.py)
 
 API tokens (for the MCP server; see mcp/server.py):
@@ -219,6 +220,7 @@ def main():
     ef = sub.add_parser("end-fund", help="make a fund an ordinary envelope again")
     ef.add_argument("subcategory")
     sub.add_parser("funds", help="list funds and what each holds now")
+    sub.add_parser("uncategorized", help="what's waiting for a category, by the keys apply-categories uses")
     ac = sub.add_parser("apply-categories", help="apply a reviewed category plan (see bulk.py)")
     ac.add_argument("file")
     ac.add_argument("--dry-run", action="store_true")
@@ -279,10 +281,15 @@ def main():
         db.audit(conn, USER, "api-token-revoked", str(args.token_id))
         conn.commit()
         print(f"Token {args.token_id} no longer works.")
+    elif args.cmd == "uncategorized":
+        groups = bulk.uncategorized(conn)
+        for key, rows in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            print(f"{len(rows):>5}  {fmt(sum(r['cents'] for r in rows)):>12}  {key}    (such as {rows[-1]['merchant']}, {rows[-1]['date']})")
+        print(f"{sum(map(len, groups.values()))} waiting for a category, {len(groups)} store{'s' if len(groups) != 1 else ''}")
     elif args.cmd == "apply-categories":
         import json
         try:
-            report, notes = bulk.apply_plan(conn, json.loads(Path(args.file).read_text()), args.user)
+            report, notes = bulk.apply_plan(conn, json.loads(Path(args.file).read_text(encoding="utf-8")), args.user)
         except ValueError as e:
             sys.exit(str(e))
         for k, v in report.items():

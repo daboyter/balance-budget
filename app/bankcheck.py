@@ -12,7 +12,8 @@ bank but is still here, a typed entry the bank never saw, a deleted row.
 What "Balance's records" means here, for one account:
 
   the carry-forward starting balance (settings; manage.py set-start)
-  + every row the bank itself reported, dated on or before the snapshot:
+  + every row the bank itself reported, dated from the start of that period
+    up to the snapshot:
       - posted rows, for a bank file (its ledger balance leaves out pending)
       - posted and pending rows, for a pending paste (the website's balance
         already has the pending charges taken out)
@@ -23,12 +24,18 @@ What "Balance's records" means here, for one account:
     Typed entries the bank hasn't confirmed yet are left out: the bank
     doesn't know about them either.
 
+Rows from before the starting period are left out, because the starting
+balance already has them in it. That's normal: a first download reaches back
+a month or more, and older history can be imported any time. With no starting
+balance set, every row counts.
+
 This is deliberately NOT Amount Left. Amount Left also counts plans that
 haven't happened yet and the credit card's purchases, so it is never equal
 to checking in the middle of a period. This check is about the records
 being right; Amount Left is about the budget.
 
-Only the latest snapshot is checked. Older ones can't be checked after the
+Only the latest snapshot is checked: the latest by the bank's date, so
+importing an old file after a new one changes nothing. Older ones can't be checked after the
 fact: a charge dated before a snapshot may have posted after it, so the
 records "then" can't be rebuilt exactly.
 
@@ -43,6 +50,7 @@ from typing import Optional
 
 import config
 import db
+import periods
 from money import fmt
 
 
@@ -109,12 +117,25 @@ class BankCheck:
 
 
 def check(conn, account=config.ACCOUNT_CHECKING) -> Optional[BankCheck]:
-    """The latest bank balance for `account` against Balance's records. None if the bank never gave one."""
+    """
+    The latest bank balance for `account` against Balance's records. None if
+    the bank never gave one, or only gave one from before the starting
+    balance: there's nothing to compare that with.
+    """
     acct = db.account_id(conn, account)
-    snap = conn.execute("SELECT * FROM balance_snapshots WHERE account_id = ? ORDER BY id DESC LIMIT 1",
+    snap = conn.execute("SELECT * FROM balance_snapshots WHERE account_id = ? "
+                        "ORDER BY substr(as_of, 1, 10) DESC, id DESC LIMIT 1",
                         (acct,)).fetchone()
     if snap is None:
         return None
+    start, since = 0, ""                     # every date sorts after ""
+    if account == config.ACCOUNT_CHECKING:
+        start = int(db.get_setting(conn, db.SETTING_START_BALANCE, "0") or 0)
+        first = db.get_setting(conn, db.SETTING_START_PERIOD)
+        if first is not None:
+            since = periods.period_at(int(first)).start.isoformat()
+            if snap["as_of"][:10] < since:
+                return None
     statuses = [config.STATUS_POSTED]
     if snap["source"] == "pending-paste":
         statuses.append(config.STATUS_PENDING)
@@ -123,12 +144,9 @@ def check(conn, account=config.ACCOUNT_CHECKING) -> Optional[BankCheck]:
         f"SELECT COALESCE(SUM(cents), 0) AS cents, "
         f"       COALESCE(SUM(status = ?), 0) AS pending "
         f"FROM transactions "
-        f"WHERE account_id = ? AND date <= ? AND status IN ({marks}) "
+        f"WHERE account_id = ? AND date >= ? AND date <= ? AND status IN ({marks}) "
         f"  AND possible_duplicate_of IS NULL "
         f"  AND (parent_id IS NULL OR (fitid IS NOT NULL AND fitid != ''))",
-        (config.STATUS_PENDING, acct, snap["as_of"][:10], *statuses)).fetchone()
-    start = 0
-    if account == config.ACCOUNT_CHECKING:
-        start = int(db.get_setting(conn, db.SETTING_START_BALANCE, "0") or 0)
+        (config.STATUS_PENDING, acct, since, snap["as_of"][:10], *statuses)).fetchone()
     return BankCheck(account=account, as_of=snap["as_of"], source=snap["source"], bank_cents=snap["cents"],
                      balance_cents=start + row["cents"], pending_counted=row["pending"])

@@ -8,6 +8,7 @@ import bankcheck
 import config
 import db
 import importer
+import periods
 import store
 from conftest import USER
 
@@ -71,6 +72,53 @@ def test_levels(conn):
         assert bankcheck.check(conn).level == level, bank
     c = bankcheck.check(conn)
     assert c.diff_cents == -3000 and "missing here" in c.explain()
+
+
+# ── a starting balance, and rows from before it ──────────────────────────────
+
+def _history(conn):
+    """A year of rows, a starting balance for the period with Nov 10 in it, and one file's balance."""
+    start = periods.period_for(date(2026, 11, 10))
+    for m in range(1, 11):
+        _add(conn, 200000, on=f"2026-{m:02}-03", merchant="Paycheck")
+        _add(conn, -150000, on=f"2026-{m:02}-05")
+    assert start.start > date(2026, 10, 5)
+    store.set_carry_forward_start(conn, start.index, 100000 + 10 * 50000, USER)     # $1,000 before any of it
+    _add(conn, -4120, on=start.start.isoformat())                                   # the first day counts
+    _snap(conn, 600000 - 4120)
+    return start
+
+
+def test_rows_from_before_the_starting_balance_arent_counted_twice(conn):
+    _history(conn)
+    assert bankcheck.check(conn).diff_cents == 0
+
+
+def test_moving_the_start_back_to_the_beginning_still_matches(conn):
+    _history(conn)
+    store.set_carry_forward_start(conn, periods.period_for(date(2026, 1, 3)).index, 100000, USER)
+    assert bankcheck.check(conn).diff_cents == 0
+
+
+def test_a_real_gap_after_the_start_is_still_found(conn):
+    _history(conn)
+    _snap(conn, 600000 - 4120 - 2500)                        # a $25 charge that never got imported
+    c = bankcheck.check(conn)
+    assert (c.diff_cents, c.level) == (-2500, "off")
+
+
+def test_a_balance_from_before_the_start_has_nothing_to_compare(conn):
+    start = periods.period_for(date(2026, 11, 10))
+    store.set_carry_forward_start(conn, start.index, 100000, USER)
+    _add(conn, -5000, on="2026-09-01")
+    _snap(conn, 95000, as_of="2026-09-02")
+    assert bankcheck.check(conn) is None
+
+
+def test_an_old_file_imported_later_doesnt_become_the_latest(conn):
+    _history(conn)
+    _snap(conn, 123, as_of="2026-06-30")
+    assert bankcheck.check(conn).date == "2026-11-12"
 
 
 def test_a_dry_run_import_reports_the_check(conn):

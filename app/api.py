@@ -317,7 +317,7 @@ def trends_view():
     view = request.args.get("view", "sections")
     months = 24 if request.args.get("months") == "24" else 12
     if view == "plans":
-        d = trends.plans_view(c, today, 26 if request.args.get("periods") == "26" else 12)
+        d = trends.plans_view(c, today, trends.LONG_VIEW if request.args.get("periods") in ("26", str(trends.LONG_VIEW)) else 12)
         d["first"] = period_info(d["first"]) if d["first"] else None
     elif view == "yoy":
         d = trends.yoy_view(c, today)

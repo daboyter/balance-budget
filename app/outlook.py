@@ -46,7 +46,7 @@ from money import fmt as fmt_cents, parse_cents
 bp = Blueprint("outlook", __name__)
 
 SERIES = 7                                                # chart colors --c1..--c7 in style.css
-LIKE_LAST_YEAR = round(365 / periods.PERIOD_DAYS)         # periods back to the same weeks a year earlier
+LIKE_LAST_YEAR = periods.PER_YEAR                         # periods back to the same weeks a year earlier
 HISTORY = 2 * LIKE_LAST_YEAR                              # the most periods the history charts go back
 VB = 1000                                                 # every chart's viewBox is VB x VB
 
@@ -274,10 +274,10 @@ def build(c, today, args):
     rows, extra, seen, like = [], [0] * len(ws), set(), now.amount_left
     month_planned = {}
     for s in ahead:
-        m = s.period.start.strftime("%Y-%m")
+        m = s.period.month
         month_planned[m] = month_planned.get(m, 0) + sum(l.plan or 0 for l in s.lines if l.subcategory_id in counts_toward)
     for s in ahead:
-        m = s.period.start.strftime("%Y-%m")
+        m = s.period.month
         if s.period.index > cur and m >= wstart and m not in seen:
             seen.add(m)
             for k, (_n, cents) in enumerate(ws):
@@ -305,7 +305,7 @@ def build(c, today, args):
             if not ly or ly.period.index >= cur:
                 break
             like += ly.income - ly.spent
-            m = s.period.start.strftime("%Y-%m")
+            m = s.period.month
             if m >= wstart and m not in seen:
                 seen.add(m)
                 extra = [e + cents for e, (_n, cents) in zip(extra, ws)]
@@ -318,7 +318,7 @@ def build(c, today, args):
     plan_avg = sum(s.spent for s in future) // len(future) if future else None
     counts = {}
     for s in ahead[1:]:
-        k = s.period.start.strftime("%B %Y")
+        k = date(int(s.period.month[:4]), int(s.period.month[5:]), 1).strftime("%B %Y")
         counts[k] = counts.get(k, 0) + 1
     end = next((r for r in reversed(rows) if r["planned"] is not None), rows[0])
     return {
@@ -332,7 +332,7 @@ def build(c, today, args):
         "end_like": like_rows[-1][1] if like_rows else None,
         "end_like_whatif": like_rows[-1][2] if like_rows else [],
         "like_until": like_rows[-1][0] if like_rows else None,
-        "plan_avg": plan_avg, "have_year": bool(yr), "three": [k for k, v in counts.items() if v >= 3],
+        "plan_avg": plan_avg, "have_year": bool(yr), "three": [k for k, v in counts.items() if v >= 3 and periods.PER_YEAR == 26],
         "form": {"a": args["a"] if "a" in args else _default_amount(0),
                  "b": args["b"] if "b" in args else _default_amount(1),
                  "from": wstart},

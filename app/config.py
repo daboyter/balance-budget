@@ -59,6 +59,20 @@ if type(FIRST_PAYDAY) is not date:
     raise ConfigError("[pay] first_payday must be a plain date like 2026-01-09, without quotes")
 if type(PERIOD_DAYS) is not int or not 7 <= PERIOD_DAYS <= 28:
     raise ConfigError("[pay] period_days must be a whole number of days from 7 to 28")
+# Paid on set days of the month ([1, 15], or [25]): then period_days isn't used.
+MONTH_DAYS = FAMILY["pay"]["month_days"]
+WEEKEND = FAMILY["pay"]["weekend"]
+if not isinstance(MONTH_DAYS, list) or len(MONTH_DAYS) > 2 \
+        or any(type(d) is not int or not 1 <= d <= 31 for d in MONTH_DAYS):
+    raise ConfigError("[pay] month_days must be one or two days of the month, like [1, 15] or [25]")
+MONTH_DAYS = sorted(MONTH_DAYS)
+# Two paydays need a week between them, counting around the end of a 28-day month too.
+if len(MONTH_DAYS) == 2 and not (min(MONTH_DAYS[1], 28) - MONTH_DAYS[0] >= 7
+                                 and MONTH_DAYS[0] + 28 - min(MONTH_DAYS[1], 28) >= 7):
+    raise ConfigError("[pay] month_days are too close together; leave at least a week between them")
+if WEEKEND not in ("before", "after", "same"):
+    raise ConfigError('[pay] weekend must be "before", "after" or "same"')
+PERIODS_PER_YEAR = 12 * len(MONTH_DAYS) or round(365 / PERIOD_DAYS)
 
 # ── sections ─────────────────────────────────────────────────────────────────
 # The expense groups in display order, plus the income pseudo-section. This is
@@ -173,7 +187,7 @@ RULE_IGNORE = "ignore"
 # How many pay periods past the one on screen "safe to spend" looks at. Plans
 # thin out further ahead (and a far-off dip is a guess), so it stops at about
 # two months.
-SAFE_TO_SPEND_PERIODS = 4
+SAFE_TO_SPEND_PERIODS = max(2, round(PERIODS_PER_YEAR / 6.5))     # every two weeks: 4
 
 # Heading colors (static/style.css, ".acc-*"): each section's sub-card on the
 # period page gets its own, so they're easy to tell apart at a glance. Keyed

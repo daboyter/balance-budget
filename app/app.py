@@ -163,7 +163,6 @@ def accent(section):
 
 
 app.jinja_env.globals["accent"] = accent
-app.jinja_env.globals["PERIOD_DAYS"] = config.PERIOD_DAYS
 if DEMO:
     # Adds the banner with the pretend date and the button that moves it on.
     import demomode

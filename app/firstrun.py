@@ -47,12 +47,46 @@ def _payday(text):
     return d
 
 
-def _days(text):
-    if text in ("", "2"):
-        return 14
-    if text == "1":
-        return 7
-    raise ValueError("Answer 1 or 2.")
+def _how_often(text):
+    if text in ("", "1", "2", "3", "4"):
+        return text or "2"
+    raise ValueError("Answer 1, 2, 3 or 4.")
+
+
+def _month_days(count):
+    """A check for `count` days of the month: '15' or '1, 15' ('last' works too)."""
+    def check(text):
+        found = [31 if t == "last" else int(t) for t in re.findall(r"\d+|last", text.lower())]
+        if len(found) != count or not all(1 <= d <= 31 for d in found):
+            raise ValueError("Write one day, like 25, or last." if count == 1 else "Write both days, like 1, 15 or 15, last.")
+        if count == 2 and not 7 <= min(max(found), 28) - min(found) <= 21:
+            raise ValueError("Those are too close together.")
+        return sorted(found)
+    return check
+
+
+def _weekend(text):
+    if text in ("", "1", "2", "3"):
+        return {"2": "after", "3": "same"}.get(text, "before")
+    raise ValueError("Answer 1, 2 or 3.")
+
+
+def ask_pay():
+    """The [pay] table of the new family.toml, as text."""
+    print("Pay periods run from one payday to the next. How often are you paid?\n"
+          "    1  Every week\n    2  Every two weeks\n    3  Twice a month, on set days (the 1st and 15th, say)\n"
+          "    4  Once a month")
+    how = ask("  1, 2, 3 or 4? [2] ", _how_often)
+    if how in "12":
+        payday = ask("  Your most recent payday (year-month-day): ", _payday)
+        return f"[pay]\nfirst_payday = {payday}\nperiod_days = {7 if how == '1' else 14}\n"
+    if how == "3":
+        days = ask("  Which two days of the month? (like 1, 15 or 15, last) ", _month_days(2))
+    else:
+        days = ask("  Which day of the month? (like 25, or last) ", _month_days(1))
+    weekend = ask("  When that's a weekend, you're paid: 1 the Friday before, 2 the Monday after, 3 that same day? [1] ", _weekend)
+    return (f"[pay]\nfirst_payday = {date.today()}      # periods are counted from the one this falls in\n"
+            f"month_days = {days}\nweekend = \"{weekend}\"\n")
 
 
 def _name(text):
@@ -67,9 +101,7 @@ def main():
     print("\nA new budget. A few questions, and all of it stays on this computer.\n")
     settings, draft = config.FAMILY_FILE, None
     if not settings.exists():
-        print("Pay periods run from one payday to the next.")
-        days = ask("  Paid every 1 week or 2 weeks? [2] ", _days)
-        payday = ask("  Your most recent payday (year-month-day): ", _payday)
+        pay = ask_pay()
         # A draft until everything's answered, so quitting halfway doesn't
         # leave a mistyped payday behind.
         draft = settings.with_name("family.toml.draft")
@@ -78,7 +110,7 @@ def main():
             "# Your household's settings. app/family.toml in the code folder lists everything\n"
             "# you can set here, such as your credit card's payment wording. Restart Balance\n"
             "# after a change, and leave [pay] alone once there's data.\n"
-            f"[pay]\nfirst_payday = {payday}\nperiod_days = {days}\n", encoding="utf-8")
+            + pay, encoding="utf-8")
 
         os.environ["BALANCE_CONFIG"] = str(draft)
         importlib.reload(config)

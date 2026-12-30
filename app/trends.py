@@ -37,6 +37,9 @@ bp = Blueprint("trends", __name__)
 UNCATEGORIZED = "Uncategorized"
 
 
+LONG_VIEW = periods.PER_YEAR if periods.PER_YEAR > 12 else 24      # the plans view's longer choice: a year, or two if paid monthly
+
+
 def conn():
     return current_app.get_db()
 
@@ -234,9 +237,9 @@ def trends_page():
     today = clock.today()
     view = request.args.get("view", "sections")
     months = 24 if request.args.get("months") == "24" else 12
-    n_periods = 26 if request.args.get("periods") == "26" else 12
+    n_periods = LONG_VIEW if request.args.get("periods") == str(LONG_VIEW) else 12
     section = request.args.get("section") or None
-    ctx = {"view": view, "months": months, "n_periods": n_periods, "section": section,
+    ctx = {"view": view, "months": months, "n_periods": n_periods, "long_view": LONG_VIEW, "section": section,
            "month_label": month_label, "card_start": card_gap_ends(c), "today": today,
            "one_offs": sorted(name for _section, name in config.ONE_OFFS)}
     if view == "plans":

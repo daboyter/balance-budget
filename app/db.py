@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS subcategories (
 -- cents for both spending and income ("plan to spend $600", "expect $2,400.00").
 -- A plan of 0 means "decided: nothing", which is different from no plan at all.
 CREATE TABLE IF NOT EXISTS plans (
-    period_index    INTEGER NOT NULL,       -- periods.py: 0 = the one starting on first_payday
+    period_index    INTEGER NOT NULL,       -- periods.py: 0 = the one first_payday falls in
     subcategory_id  INTEGER NOT NULL REFERENCES subcategories(id),
     cents           INTEGER NOT NULL CHECK (cents >= 0),
     updated_by      TEXT,

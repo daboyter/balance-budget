@@ -30,7 +30,7 @@
 <section class="period o1">
   <div class="period-head">
     <h1>{{ s.period.label }} <span class="year">{{ s.period.start.year }}</span></h1>
-    <span class="pill">{% if day %}Day {{ day }} of 14{% elif s.is_open %}Upcoming{% else %}Ended{% endif %}</span>
+    <span class="pill">{% if day %}Day {{ day }} of {{ s.period.days }}{% elif s.is_open %}Upcoming{% else %}Ended{% endif %}</span>
   </div>
   {# Two sub-cards: Amount Left (the working number) with the bank's own
      checking figure under it, and Safe to Spend with the period whose end

@@ -57,7 +57,7 @@
 <div class="panel-head">
   <h2>Over plan, worst first</h2>
   <span class="seg" role="group" aria-label="Range">
-    {% for n, label in ((12, '12 periods'), (26, '26 periods')) %}{% if n_periods == n %}<span class="seg-on">{{ label }}</span>{% else %}<a href="{{ url_for('trends.trends_page', view='plans', periods=n) }}">{{ label }}</a>{% endif %}{% endfor %}
+    {% for n, label in ((12, '12 periods'), (long_view, long_view ~ ' periods')) %}{% if n_periods == n %}<span class="seg-on">{{ label }}</span>{% else %}<a href="{{ url_for('trends.trends_page', view='plans', periods=n) }}">{{ label }}</a>{% endif %}{% endfor %}
   </span>
 </div>
 <p class="muted small">The last {{ d.n }} pay periods that have ended{% if d.first %}, from {{ d.first.label }} {{ d.first.start.year }}{% endif %}.

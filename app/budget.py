@@ -182,9 +182,11 @@ class PeriodSummary:
 
 def due_in(due_day, period):
     """Does a due day (1-31, clamped to short months) fall inside this pay period?"""
-    for y, m in {(period.start.year, period.start.month), (period.end.year, period.end.month)}:
+    y, m = period.start.year, period.start.month
+    while (y, m) <= (period.end.year, period.end.month):       # a monthly period can touch three months (Jan 30 - Mar 1)
         if period.contains(date(y, m, min(due_day, calendar.monthrange(y, m)[1]))):
             return True
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
     return False
 
 
@@ -449,7 +451,7 @@ def pace_outlook(conn, s, today=None):
             continue
         if l.section in config.PACE_EXCLUDE_SECTIONS or (l.section, l.name) in config.PACE_EXCLUDE_LINES:
             continue
-        projected = max(0, l.actual) * periods.PERIOD_DAYS // day
+        projected = max(0, l.actual) * s.period.days // day
         leftover = max(0, l.plan - projected)
         where = "funds" if l.subcategory_id in sources else "left"
         if where == "funds":

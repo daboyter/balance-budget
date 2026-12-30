@@ -171,8 +171,8 @@ def recurring() -> str:
 @mcp.tool()
 def trends(view: str = "sections", months: int = 12, periods: int = 12, section: str = "") -> str:
     """The long view. view: 'sections' (monthly spending per section, or per line with
-    section='FOOD' etc.; months 12 or 24), 'plans' (lines over plan in the last 12 or 26
-    ended pay periods, plus unplanned spending), 'yoy' (this year to date vs the same span
+    section='FOOD' etc.; months 12 or 24), 'plans' (lines over plan in the last 12
+    ended pay periods, or 26 for the longer view, plus unplanned spending), 'yoy' (this year to date vs the same span
     last year, per section), 'flow' (income vs spending per month, top merchants)."""
     return _result(_call, "GET", "/api/trends",
                    params={"view": view, "months": months, "periods": periods, "section": section})

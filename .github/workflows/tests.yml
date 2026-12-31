@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false                # one failing shouldn't hide how the others did
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-24.04]   # GitHub has no Python 3.9 for newer Ubuntus
         python: ["3.9", "3.x"]        # the oldest supported and the newest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
